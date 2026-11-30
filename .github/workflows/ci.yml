@@ -1,6 +1,6 @@
 # Build and test on every PR and every push to master.
-# The repo is private, so macOS minutes are billed at a multiplier: one job, no matrix,
-# docs-only changes skipped, superseded runs cancelled.
+# Kept lean (one job, no matrix, docs-only changes skipped, superseded runs cancelled) so runs stay
+# fast. Fork PRs from new contributors wait for maintainer approval before they run.
 name: CI
 
 on:
@@ -30,7 +30,7 @@ jobs:
       HOMEBREW_NO_AUTO_UPDATE: "1"
       HOMEBREW_NO_INSTALL_CLEANUP: "1"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
       - name: Show toolchain
         run: xcodebuild -version
@@ -43,7 +43,7 @@ jobs:
 
       # Sparkle's binary package. project.yml pins its exact version, so it is the cache key.
       - name: Cache Swift packages
-        uses: actions/cache@v4
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4
         with:
           path: build/SourcePackages
           key: spm-${{ hashFiles('project.yml') }}
@@ -60,7 +60,7 @@ jobs:
 
       - name: Upload test results
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: TestResults
           path: build/TestResults.xcresult

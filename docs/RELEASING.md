@@ -21,10 +21,12 @@ every push to `master`, and skips changes that only touch docs.
   appcast), not by the short version string, so suffixes such as `0.1.0-rc.1` don't affect it.
   The commit count keeps that ordering correct.
 
-## Required repository secrets
+## Required secrets
 
-Add these under *Settings → Secrets and variables → Actions*. The workflows refer to them by
-name only.
+The release job runs in the `release` environment, and its secrets belong there, not at
+repository level: *Settings → Environments → release → Environment secrets*. The environment only
+deploys `v*` tags, and the "Release tags" ruleset lets only admins create, move or delete those
+tags, so nobody else can trigger a signed build. The workflows refer to the secrets by name only.
 
 | Secret | What it is |
 |---|---|
@@ -61,8 +63,8 @@ No keychain password secret is needed. CI creates a throwaway keychain with a ra
 
 With the `gh` CLI, you can set each secret from a file or from stdin:
 ```sh
-gh secret set ASC_API_KEY_P8 < AuthKey_XXXXXXXXXX.p8
-gh secret set APPLE_TEAM_ID --body ABCDE12345
+gh secret set ASC_API_KEY_P8 --env release < AuthKey_XXXXXXXXXX.p8
+gh secret set APPLE_TEAM_ID --env release --body ABCDE12345
 ```
 
 ## Sparkle updates
@@ -96,7 +98,7 @@ Updates…* stays disabled. Sparkle would otherwise show a "failed to start" ale
 3. **Private key → CI.** Export it and store it as a secret, then delete the export:
    ```sh
    build/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys -x sparkle_private_key
-   gh secret set SPARKLE_ED_PRIVATE_KEY < sparkle_private_key
+   gh secret set SPARKLE_ED_PRIVATE_KEY --env release < sparkle_private_key
    rm sparkle_private_key
    ```
    Keep a backup of the key in your password manager too.
