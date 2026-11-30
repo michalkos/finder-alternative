@@ -1,0 +1,487 @@
+import Darwin
+import Foundation
+
+/// A file operation the queue can run.
+enum FileOperation: Sendable, Equatable {
+    case copy([URL], into: URL)
+    case move([URL], into: URL)
+    case rename(URL, to: String)
+    case trash([URL])
+    /// Permanently deletes the items (folders with their contents), bypassing the Trash.
+    case delete([URL])
+    /// Creates a folder named `name` (or `name 2`, `name 3`, … if taken).
+    case newFolder(in: URL, name: String = "untitled folder")
+    /// Creates an empty file named `name` (or `untitled 2.txt`, … if taken).
+    case newFile(in: URL, name: String = "untitled.txt")
+    /// Moves each item to exactly `to` (undo of move/rename/trash); fails if `to` is taken.
+    case restore([FileMove])
+    /// Zips the items (all in one folder) into `Name.zip` / `Archive.zip` next to them, encrypted
+    /// (ZipCrypto) with `password` if given. See `Archive`.
+    case compress([URL], password: String? = nil)
+    /// Sets each item's Finder tags (`TagChange.new`); undone by setting `old` back.
+    case setTags([TagChange])
+}
+
+/// One item's tags before and after a `setTags`.
+struct TagChange: Sendable, Equatable {
+    let url: URL
+    let old: [String]
+    let new: [String]
+
+    /// Toggles `tag` on `items` (URL and current tags), as Finder's tag menu does: removed from all
+    /// if every item has it, else added to the ones without it. Unchanged items are left out.
+    static func toggling(_ tag: String, on items: [(url: URL, tags: [String])]) -> [TagChange] {
+        let remove = items.allSatisfy { $0.tags.contains(tag) }
+        return items.compactMap { item in
+            if remove { return TagChange(url: item.url, old: item.tags, new: item.tags.filter { $0 != tag }) }
+            return item.tags.contains(tag) ? nil : TagChange(url: item.url, old: item.tags, new: item.tags + [tag])
+        }
+    }
+}
+
+/// An item an operation produced: `from` is its source (a copy's original, a moved/renamed/trashed
+/// item's old location), `to` the resulting item. For a new folder/file or archive both are the new item.
+struct FileMove: Sendable, Equatable {
+    let from: URL
+    let to: URL
+}
+
+extension FileOperation {
+    /// The operation that reverts this one, given the `FileMove`s it produced; nil if there's nothing
+    /// to undo or it can't be undone (delete). Copies, new folders/files and archives go to the Trash, like Finder's undo.
+    func undo(after changes: [FileMove]) -> FileOperation? {
+        switch self {
+        case .copy, .newFolder, .newFile, .compress:
+            return changes.isEmpty ? nil : .trash(changes.map(\.to))
+        case .move, .rename, .trash, .restore:
+            let moves = changes.filter { $0.from != $0.to }.map { FileMove(from: $0.to, to: $0.from) }
+            return moves.isEmpty ? nil : .restore(moves)
+        case .delete:
+            return nil
+        case .setTags(let tagChanges):
+            return .setTags(tagChanges.map { TagChange(url: $0.url, old: $0.new, new: $0.old) })
+        }
+    }
+}
+
+/// A copy/move destination that already exists.
+struct FileConflict: Sendable, Equatable {
+    let source: URL
+    let destination: URL
+}
+
+/// The user's answer to a `FileConflict`. `applyToAll` reuses it for the rest of the operation.
+struct ConflictDecision: Sendable, Equatable {
+    enum Resolution: Sendable, Equatable {
+        /// Delete the existing item, then copy/move.
+        case replace
+        /// Copy/move under a free name (`name 2.ext`).
+        case keepBoth
+        case skip
+        /// Abort the operation; the job throws `CancellationError`.
+        case stop
+    }
+
+    var resolution: Resolution
+    var applyToAll = false
+}
+
+/// Asked once per conflict (unless a previous answer had `applyToAll`). Called off the main actor.
+typealias ConflictResolver = @Sendable (FileConflict) async -> ConflictDecision
+
+struct FileOperationProgress: Sendable, Equatable {
+    var completedItems = 0
+    var totalItems = 0
+    /// Data bytes copied so far; stays 0 for operations that don't copy data (rename, trash, delete, same-volume move).
+    var completedBytes: Int64 = 0
+    var totalBytes: Int64 = 0
+    /// The top-level item being processed.
+    var currentItem: URL?
+}
+
+enum FileOperationError: Error, Equatable {
+    /// Rename target name is taken by another item.
+    case alreadyExists(String)
+    /// Empty, `.`/`..`, or containing `/` or `:`.
+    case invalidName(String)
+    /// Copying/moving a folder into itself or one of its subfolders.
+    case destinationInsideSource(URL)
+    /// "Replace" would delete a folder that contains the item being copied/moved.
+    case replaceWouldDeleteSource(URL)
+    case copyFailed(URL, POSIXErrorCode)
+    /// `ditto`/`zip` failed, with the reason (their last line of output).
+    case compressFailed(String)
+}
+
+extension FileOperationError: LocalizedError {
+    var errorDescription: String? {
+        switch self {
+        case .alreadyExists(let name): "The name “\(name)” is already taken. Please choose a different name."
+        case .invalidName(let name): "“\(name)” can’t be used as a name. Names can’t be empty or contain “/” or “:”."
+        case .destinationInsideSource(let url): "“\(url.lastPathComponent)” can’t be put inside itself."
+        case .replaceWouldDeleteSource(let url): "“\(url.lastPathComponent)” can’t be replaced because it contains the item being moved or copied."
+        case .copyFailed(let url, let code): "“\(url.lastPathComponent)” couldn’t be copied: \(String(cString: strerror(code.rawValue)))."
+        case .compressFailed(let reason): reason
+        }
+    }
+}
+
+/// A queued operation. Read `progress` for UI, await `result()` for the resulting URLs, `cancel()` to stop.
+struct FileOperationJob: Sendable {
+    let operation: FileOperation
+    /// Latest-value stream of progress; finishes when the job ends.
+    let progress: AsyncStream<FileOperationProgress>
+    let task: Task<[FileMove], any Error>
+
+    /// URLs of the items the operation produced (copies, moved/renamed items, trashed locations,
+    /// the new folder; none for a delete), excluding skipped ones. Throws `CancellationError` on cancel or "Stop".
+    func result() async throws -> [URL] { try await changes().map(\.to) }
+
+    /// Like `result()`, paired with each item's source; feed to `FileOperation.undo(after:)`.
+    func changes() async throws -> [FileMove] { try await task.value }
+
+    /// Cancels the job; a copy in progress stops mid-file and its partial destination is removed.
+    func cancel() { task.cancel() }
+}
+
+/// Runs file operations one at a time, in submission order, off the main actor.
+///
+/// The actor only orders jobs; the blocking filesystem work runs in `FileOperationRunner` so
+/// enqueueing never waits for a running copy.
+actor FileOperationQueue {
+    private let runner: FileOperationRunner
+    private var tail: Task<Void, Never>?
+
+    /// `isSameVolume` and `trashItem` are injectable so tests can exercise cross-volume moves and
+    /// trashing without a second disk or touching the user's Trash.
+    init(
+        isSameVolume: @escaping @Sendable (URL, URL) -> Bool = FileOperationRunner.isSameVolume,
+        trashItem: @escaping @Sendable (URL) throws -> URL? = FileOperationRunner.trashItem
+    ) {
+        runner = FileOperationRunner(isSameVolume: isSameVolume, trashItem: trashItem)
+    }
+
+    /// Queues `operation` behind all previously queued ones. `resolveConflict` defaults to `.stop`.
+    func enqueue(
+        _ operation: FileOperation,
+        resolveConflict: @escaping ConflictResolver = { _ in ConflictDecision(resolution: .stop) }
+    ) -> FileOperationJob {
+        let (stream, continuation) = AsyncStream.makeStream(
+            of: FileOperationProgress.self, bufferingPolicy: .bufferingNewest(1)
+        )
+        let previous = tail, runner = runner
+        let task = Task<[FileMove], any Error> {
+            defer { continuation.finish() }
+            await previous?.value
+            try Task.checkCancellation()
+            return try await runner.run(operation, resolveConflict: resolveConflict) { continuation.yield($0) }
+        }
+        tail = Task { _ = await task.result }
+        return FileOperationJob(operation: operation, progress: stream, task: task)
+    }
+}
+
+/// The filesystem side of `FileOperationQueue`. Stateless apart from its injected hooks.
+struct FileOperationRunner: Sendable {
+    let isSameVolume: @Sendable (URL, URL) -> Bool
+    let trashItem: @Sendable (URL) throws -> URL?
+
+    @concurrent
+    func run(
+        _ operation: FileOperation,
+        resolveConflict: ConflictResolver,
+        report: @Sendable (FileOperationProgress) -> Void
+    ) async throws -> [FileMove] {
+        switch operation {
+        case .copy(let sources, let folder):
+            return try await transfer(sources, into: folder, move: false, resolveConflict: resolveConflict, report: report)
+        case .move(let sources, let folder):
+            return try await transfer(sources, into: folder, move: true, resolveConflict: resolveConflict, report: report)
+        case .rename(let url, let name):
+            return [FileMove(from: url, to: try rename(url, to: name))]
+        case .trash(let urls):
+            var progress = FileOperationProgress(totalItems: urls.count)
+            var results: [FileMove] = []
+            for url in urls {
+                try Task.checkCancellation()
+                progress.currentItem = url
+                report(progress)
+                results.append(FileMove(from: url, to: try trashItem(url) ?? url))
+                progress.completedItems += 1
+                report(progress)
+            }
+            return results
+        case .delete(let urls):
+            var progress = FileOperationProgress(totalItems: urls.count)
+            for url in urls {
+                try Task.checkCancellation()
+                progress.currentItem = url
+                report(progress)
+                try FileManager.default.removeItem(at: url)
+                progress.completedItems += 1
+                report(progress)
+            }
+            return []
+        case .newFolder(let parent, let name):
+            try Self.validate(name)
+            let folderName = Self.keepBothName(for: name, splitExtension: false) {
+                FileManager.default.fileExists(atPath: parent.appending(path: $0).path)
+            }
+            let url = parent.appending(path: folderName, directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: false)
+            report(FileOperationProgress(completedItems: 1, totalItems: 1, currentItem: url))
+            return [FileMove(from: url, to: url)]
+        case .newFile(let parent, let name):
+            try Self.validate(name)
+            let fileName = Self.keepBothName(for: name, splitExtension: true) {
+                FileManager.default.fileExists(atPath: parent.appending(path: $0).path)
+            }
+            let url = parent.appending(path: fileName, directoryHint: .notDirectory)
+            try Data().write(to: url, options: .withoutOverwriting)
+            report(FileOperationProgress(completedItems: 1, totalItems: 1, currentItem: url))
+            return [FileMove(from: url, to: url)]
+        case .compress(let urls, let password):
+            guard !urls.isEmpty else { return [] }
+            let archive = try await Archive.create(urls, password: password, report: report)
+            return [FileMove(from: archive, to: archive)]
+        case .setTags(let tagChanges):
+            return try tagChanges.map { change in
+                try Task.checkCancellation()
+                var url = change.url
+                var values = URLResourceValues()
+                values.tagNames = change.new
+                try url.setResourceValues(values)
+                return FileMove(from: change.url, to: change.url)
+            }
+        case .restore(let moves):
+            var progress = FileOperationProgress(totalItems: moves.count)
+            var results: [FileMove] = []
+            for move in moves {
+                try Task.checkCancellation()
+                progress.currentItem = move.from
+                report(progress)
+                if Self.exists(move.to) { throw FileOperationError.alreadyExists(move.to.lastPathComponent) }
+                try FileManager.default.moveItem(at: move.from, to: move.to)
+                results.append(move)
+                progress.completedItems += 1
+                report(progress)
+            }
+            return results
+        }
+    }
+
+    // MARK: Copy / move
+
+    private func transfer(
+        _ sources: [URL],
+        into folder: URL,
+        move: Bool,
+        resolveConflict: ConflictResolver,
+        report: @Sendable (FileOperationProgress) -> Void
+    ) async throws -> [FileMove] {
+        // Same-volume moves are renames: no data is copied, so only items are counted.
+        let copies = sources.map { !move || !isSameVolume($0, folder) }
+        var progress = FileOperationProgress(totalItems: sources.count)
+        progress.totalBytes = zip(sources, copies).reduce(0) { $0 + ($1.1 ? Self.dataSize(of: $1.0) : 0) }
+        report(progress)
+
+        var standingDecision: ConflictDecision.Resolution?
+        var results: [FileMove] = []
+        for (source, copies) in zip(sources, copies) {
+            try Task.checkCancellation()
+            progress.currentItem = source
+            report(progress)
+            defer { progress.completedItems += 1; report(progress) }
+
+            var destination = folder.appending(path: source.lastPathComponent)
+            let folderPath = folder.standardizedFileURL.path, sourcePath = source.standardizedFileURL.path
+            if folderPath == sourcePath || folderPath.hasPrefix(sourcePath + "/") {
+                throw FileOperationError.destinationInsideSource(source)
+            }
+            if Self.exists(destination) {
+                if destination.standardizedFileURL == source.standardizedFileURL {
+                    // Moving into its own folder is a no-op; copying there duplicates (Finder's ⌘D).
+                    if move { continue }
+                    destination = Self.freeDestination(for: source, in: folder)
+                } else {
+                    let resolution: ConflictDecision.Resolution
+                    if let standingDecision {
+                        resolution = standingDecision
+                    } else {
+                        let decision = await resolveConflict(FileConflict(source: source, destination: destination))
+                        if decision.applyToAll { standingDecision = decision.resolution }
+                        resolution = decision.resolution
+                    }
+                    switch resolution {
+                    case .replace:
+                        if sourcePath.hasPrefix(destination.standardizedFileURL.path + "/") {
+                            throw FileOperationError.replaceWouldDeleteSource(destination)
+                        }
+                        try FileManager.default.removeItem(at: destination)
+                    case .keepBoth: destination = Self.freeDestination(for: source, in: folder)
+                    case .skip: continue
+                    case .stop: throw CancellationError()
+                    }
+                }
+            }
+
+            if copies {
+                let bytesBefore = progress.completedBytes
+                try Self.copy(source, to: destination) { copied in
+                    progress.completedBytes = bytesBefore + copied
+                    report(progress)
+                }
+                if move { try FileManager.default.removeItem(at: source) }
+            } else {
+                try FileManager.default.moveItem(at: source, to: destination)
+            }
+            results.append(FileMove(from: source, to: destination))
+        }
+        return results
+    }
+
+    /// Copies `source` (file, folder or package, recursively, with metadata) via `copyfile(3)`.
+    /// `onBytes` gets the running total of data bytes copied for this item. Honors task
+    /// cancellation between chunks; on any failure the partial destination is removed.
+    private static func copy(_ source: URL, to destination: URL, onBytes: (Int64) -> Void) throws {
+        try withoutActuallyEscaping(onBytes) { onBytes in
+            let context = CopyContext(onBytes: onBytes)
+            let state = copyfile_state_alloc()
+            defer { copyfile_state_free(state) }
+            let callback: copyfile_callback_t = { what, stage, state, _, _, ctx in
+                let context = Unmanaged<CopyContext>.fromOpaque(ctx!).takeUnretainedValue()
+                if Task.isCancelled { return COPYFILE_QUIT }
+                if what == COPYFILE_COPY_DATA, stage == COPYFILE_PROGRESS {
+                    var copied: off_t = 0
+                    copyfile_state_get(state, UInt32(COPYFILE_STATE_COPIED), &copied)
+                    context.record(fileBytes: Int64(copied))
+                }
+                return COPYFILE_CONTINUE
+            }
+            copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CB), unsafeBitCast(callback, to: UnsafeRawPointer.self))
+            let unmanaged = Unmanaged.passRetained(context)
+            defer { unmanaged.release() }
+            copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CTX), unmanaged.toOpaque())
+
+            let flags = copyfile_flags_t(COPYFILE_ALL | COPYFILE_RECURSIVE | COPYFILE_NOFOLLOW)
+            if copyfile(source.path, destination.path, state, flags) != 0 {
+                let code = POSIXErrorCode(rawValue: errno) ?? .EIO
+                try? FileManager.default.removeItem(at: destination)
+                if Task.isCancelled || code == .ECANCELED { throw CancellationError() }
+                throw FileOperationError.copyFailed(source, code)
+            }
+        }
+    }
+
+    /// Bridges `copyfile`'s per-file byte counter into a running total for the whole item.
+    private final class CopyContext {
+        private let onBytes: (Int64) -> Void
+        private var finishedFilesBytes: Int64 = 0
+        private var currentFileBytes: Int64 = 0
+
+        init(onBytes: @escaping (Int64) -> Void) { self.onBytes = onBytes }
+
+        func record(fileBytes: Int64) {
+            // The counter restarts at each file of a recursive copy.
+            if fileBytes < currentFileBytes { finishedFilesBytes += currentFileBytes }
+            currentFileBytes = fileBytes
+            onBytes(finishedFilesBytes + currentFileBytes)
+        }
+    }
+
+    // MARK: Rename
+
+    private func rename(_ url: URL, to name: String) throws -> URL {
+        try Self.validate(name)
+        let destination = url.deletingLastPathComponent().appending(path: name)
+        guard destination.lastPathComponent != url.lastPathComponent else { return url }
+        // A case-only rename on a case-insensitive volume "exists" as the same file.
+        if Self.exists(destination), !Self.isSameFile(url, destination) {
+            throw FileOperationError.alreadyExists(name)
+        }
+        try FileManager.default.moveItem(at: url, to: destination)
+        return destination
+    }
+
+    // MARK: Helpers
+
+    private static func validate(_ name: String) throws {
+        if name.isEmpty || name == "." || name == ".." || name.contains("/") || name.contains(":") {
+            throw FileOperationError.invalidName(name)
+        }
+    }
+
+    /// Whether anything (including a dangling symlink) is at `url`.
+    static func exists(_ url: URL) -> Bool {
+        var info = stat()
+        return lstat(url.path, &info) == 0
+    }
+
+    private static func isSameFile(_ a: URL, _ b: URL) -> Bool {
+        let key = URLResourceKey.fileResourceIdentifierKey
+        guard let idA = try? a.resourceValues(forKeys: [key]).fileResourceIdentifier,
+              let idB = try? b.resourceValues(forKeys: [key]).fileResourceIdentifier
+        else { return false }
+        return idA.isEqual(idB)
+    }
+
+    private static func freeDestination(for source: URL, in folder: URL) -> URL {
+        let values = try? source.resourceValues(forKeys: [.isDirectoryKey, .isPackageKey])
+        let isPlainFolder = (values?.isDirectory ?? false) && !(values?.isPackage ?? false)
+        let name = keepBothName(for: source.lastPathComponent, splitExtension: !isPlainFolder) {
+            exists(folder.appending(path: $0))
+        }
+        return folder.appending(path: name)
+    }
+
+    /// Finder-style "Keep Both" name: `name` if free, else `stem 2.ext`, `stem 3.ext`, …
+    /// A trailing ` N` on the stem is continued (`file 2.txt` → `file 3.txt`). Plain folders keep
+    /// dots in their name (`v1.2` → `v1.2 2`).
+    static func keepBothName(for name: String, splitExtension: Bool, isTaken: (String) -> Bool) -> String {
+        guard isTaken(name) else { return name }
+        let ext = splitExtension ? (name as NSString).pathExtension : ""
+        var stem = ext.isEmpty ? name : String(name.dropLast(ext.count + 1))
+        var number = 2
+        if let space = stem.lastIndex(of: " "), let n = Int(stem[stem.index(after: space)...]), n >= 1 {
+            stem = String(stem[..<space])
+            number = n + 1
+        }
+        while true {
+            let candidate = ext.isEmpty ? "\(stem) \(number)" : "\(stem) \(number).\(ext)"
+            if !isTaken(candidate) { return candidate }
+            number += 1
+        }
+    }
+
+    /// Total logical size of regular files at or under `url` (0 if unreadable).
+    private static func dataSize(of url: URL) -> Int64 {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .fileSizeKey]
+        guard let values = try? url.resourceValues(forKeys: keys) else { return 0 }
+        if values.isRegularFile == true { return Int64(values.fileSize ?? 0) }
+        guard let enumerator = FileManager.default.enumerator(at: url, includingPropertiesForKeys: Array(keys))
+        else { return 0 }
+        var total: Int64 = 0
+        for case let child as URL in enumerator {
+            if let values = try? child.resourceValues(forKeys: keys), values.isRegularFile == true {
+                total += Int64(values.fileSize ?? 0)
+            }
+        }
+        return total
+    }
+
+    // MARK: Default hooks
+
+    static let isSameVolume: @Sendable (URL, URL) -> Bool = { a, b in
+        let key = URLResourceKey.volumeIdentifierKey
+        guard let volumeA = try? a.resourceValues(forKeys: [key]).volumeIdentifier,
+              let volumeB = try? b.resourceValues(forKeys: [key]).volumeIdentifier
+        else { return false }
+        return volumeA.isEqual(volumeB)
+    }
+
+    static let trashItem: @Sendable (URL) throws -> URL? = { url in
+        var resulting: NSURL?
+        try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+        return resulting as URL?
+    }
+}

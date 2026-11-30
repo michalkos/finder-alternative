@@ -1,0 +1,67 @@
+# Build and test on every PR and every push to master.
+# The repo is private, so macOS minutes are billed at a multiplier: one job, no matrix,
+# docs-only changes skipped, superseded runs cancelled.
+name: CI
+
+on:
+  push:
+    branches: [master]
+    paths-ignore: &docs-only
+      - "**.md"
+      - "docs/**"
+      - "LICENSE"
+  pull_request:
+    paths-ignore: *docs-only
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-and-test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      # Pinned Xcode; see the runner image README for what macos-26 ships.
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+      HOMEBREW_NO_AUTO_UPDATE: "1"
+      HOMEBREW_NO_INSTALL_CLEANUP: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate project
+        run: xcodegen generate
+
+      # Sparkle's binary package. project.yml pins its exact version, so it is the cache key.
+      - name: Cache Swift packages
+        uses: actions/cache@v4
+        with:
+          path: build/SourcePackages
+          key: spm-${{ hashFiles('project.yml') }}
+
+      # `test` builds the app and test bundle, so a separate `build` step would only cost minutes.
+      - name: Build and test
+        run: |
+          set -o pipefail
+          xcodebuild test \
+            -scheme FinderAlt \
+            -destination 'platform=macOS' \
+            -derivedDataPath build \
+            -resultBundlePath build/TestResults.xcresult
+
+      - name: Upload test results
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: TestResults
+          path: build/TestResults.xcresult
+          retention-days: 7

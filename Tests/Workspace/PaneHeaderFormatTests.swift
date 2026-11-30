@@ -1,0 +1,38 @@
+import Foundation
+import Testing
+@testable import FinderAlt
+
+struct PaneHeaderFormatTests {
+    @Test func ancestorsAreRootFirstAndIncludeTheFolder() {
+        let paths = PaneHeaderFormat.ancestors(of: URL(filePath: "/Users/me/Documents/")).map(\.path)
+        #expect(paths == ["/", "/Users", "/Users/me", "/Users/me/Documents"])
+    }
+
+    @Test func rootHasOnlyItself() {
+        #expect(PaneHeaderFormat.ancestors(of: URL(filePath: "/")).map(\.path) == ["/"])
+    }
+
+    @Test func summaryPluralizesAndAddsFreeSpace() {
+        #expect(PaneHeaderFormat.summary(itemCount: 1, availableCapacity: nil) == "1 item")
+        #expect(PaneHeaderFormat.summary(itemCount: 0, availableCapacity: nil) == "0 items")
+        let free = ByteCountFormatter.string(fromByteCount: 1_500_000_000, countStyle: .file)
+        #expect(PaneHeaderFormat.summary(itemCount: 3, availableCapacity: 1_500_000_000) == "3 items, \(free) available")
+    }
+
+    @Test func summaryShowsFilteredCount() {
+        #expect(PaneHeaderFormat.summary(itemCount: 12, shownCount: 3, availableCapacity: nil) == "3 of 12 items")
+    }
+
+    @Test func summaryShowsSelectionOfSeveralItems() {
+        #expect(PaneHeaderFormat.summary(itemCount: 12, selectedCount: 1, availableCapacity: nil) == "12 items")
+        #expect(PaneHeaderFormat.summary(itemCount: 12, selectedCount: 2, availableCapacity: nil) == "2 of 12 items selected")
+        #expect(PaneHeaderFormat.summary(itemCount: 12, shownCount: 5, selectedCount: 3, availableCapacity: nil) == "3 of 5 items selected")
+    }
+
+    @Test func searchSummaryShowsProgressAndLimit() {
+        #expect(PaneHeaderFormat.searchSummary("3 items", itemCount: 3, isSearching: true) == "3 items, searching…")
+        #expect(PaneHeaderFormat.searchSummary("3 items", itemCount: 3, isSearching: false) == "3 items")
+        let limit = PaneState.searchResultLimit
+        #expect(PaneHeaderFormat.searchSummary("N items", itemCount: limit, isSearching: false) == "N items (limit reached)")
+    }
+}

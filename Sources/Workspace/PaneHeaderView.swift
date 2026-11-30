@@ -1,0 +1,156 @@
+import AppKit
+import SwiftUI
+
+/// Per-pane header (hosted in `PaneViewController`): folder icon + clickable breadcrumb of the
+/// current folder's ancestors (in a tag view: the tag's name; in search results: the query and its root),
+/// and a summary line "N items, X available" ("M of N items" while filtering, "S of N items selected"
+/// with several selected, "searching…" while a search runs), with the pane's filter field (owned and driven by
+/// `PaneViewController`) at the trailing edge. In dual layout an accent-colored bar along the top
+/// marks the active pane.
+struct PaneHeaderView: View {
+    let workspace: WorkspaceState
+    let side: PaneSide
+    let filterField: NSSearchField
+    @State private var availableCapacity: Int64?
+    /// Breadcrumb segment under the mouse; it gets top layout priority so its truncated title expands.
+    @State private var hoveredCrumb: URL?
+
+    private var pane: PaneState { workspace.pane(side) }
+    private var showsActiveBar: Bool { workspace.layout == .dual && workspace.activeSide == side }
+
+    var body: some View {
+        HStack(spacing: 8) {
+            VStack(alignment: .leading, spacing: 2) {
+                HStack(spacing: 4) {
+                    switch pane.location {
+                    case .folder(let folder): breadcrumb(folder)
+                    case .tag(let name):
+                        Image(systemName: "tag").frame(width: 16, height: 16)
+                        Text(name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+                    case .search(let query, let root):
+                        Image(systemName: "magnifyingglass").frame(width: 16, height: 16)
+                        Text("“\(query)” in \(FileManager.default.displayName(atPath: root.path))")
+                            .fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+                    }
+                }
+                Text(summary)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            // Shares narrow panes with the breadcrumbs; at most 160pt.
+            HostedView(view: filterField).frame(minWidth: 70, maxWidth: 160)
+        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 6)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .overlay(alignment: .top) {
+            Rectangle()
+                .fill(showsActiveBar ? Color.accentColor : .clear)
+                .frame(height: 2)
+        }
+        .task(id: pane.currentURL) {
+            // Keep the previous value until the new one arrives (usually the same volume), so the
+            // summary line doesn't flash shorter and back on every folder change.
+            guard let url = pane.currentURL else { availableCapacity = nil; return }
+            availableCapacity = await PaneHeaderFormat.availableCapacity(at: url)
+        }
+    }
+
+    /// Folder icon, then `folder` and its ancestors as buttons (root first). The hovered segment
+    /// shows its full title, squeezing the others.
+    @ViewBuilder private func breadcrumb(_ folder: URL) -> some View {
+        Image(nsImage: NSWorkspace.shared.icon(forFile: folder.path))
+            .resizable()
+            .frame(width: 16, height: 16)
+        ForEach(PaneHeaderFormat.ancestors(of: folder), id: \.self) { url in
+            let isCurrent = url.path == folder.path
+            if url.path != "/" {
+                Image(systemName: "chevron.compact.right").foregroundStyle(.tertiary)
+            }
+            Button(FileManager.default.displayName(atPath: url.path)) { pane.navigate(to: url) }
+                .buttonStyle(.plain)
+                .fontWeight(isCurrent ? .semibold : .regular)
+                .foregroundStyle(isCurrent ? .primary : .secondary)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .layoutPriority(hoveredCrumb == url ? 2 : isCurrent ? 1 : 0)
+                .onHover { hovering in
+                    withAnimation(.easeOut(duration: 0.2)) {
+                        if hovering { hoveredCrumb = url } else if hoveredCrumb == url { hoveredCrumb = nil }
+                    }
+                }
+        }
+    }
+
+    private var summary: String {
+        if let error = pane.loadError { return PaneHeaderFormat.message(for: error) }
+        let summary = PaneHeaderFormat.summary(
+            itemCount: pane.items.count,
+            shownCount: pane.filter.isEmpty ? nil : pane.visibleItems.count,
+            selectedCount: pane.selection.count,
+            availableCapacity: availableCapacity
+        )
+        guard case .search = pane.location else { return summary }
+        return PaneHeaderFormat.searchSummary(summary, itemCount: pane.items.count, isSearching: pane.isSearching)
+    }
+}
+
+/// Places an AppKit view owned elsewhere into a SwiftUI layout.
+private struct HostedView: NSViewRepresentable {
+    let view: NSView
+    func makeNSView(context: Context) -> NSView { view }
+    func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+/// Pure formatting/path logic behind `PaneHeaderView`.
+enum PaneHeaderFormat {
+    /// `url` and all its ancestors, root first: `/Users/me` → `[/, /Users, /Users/me]`.
+    static func ancestors(of url: URL) -> [URL] {
+        var chain = [url.standardizedFileURL]
+        while let last = chain.last, last.path != "/" {
+            chain.append(last.deletingLastPathComponent())
+        }
+        return chain.reversed()
+    }
+
+    /// "1 item" / "12 items, 1.2 TB available" (free space omitted until known); with `shownCount`
+    /// (a filter is active) "3 of 12 items"; with more than one selected "2 of 12 items selected"
+    /// (counted against the shown items).
+    static func summary(itemCount: Int, shownCount: Int? = nil, selectedCount: Int = 0, availableCapacity: Int64?) -> String {
+        var count = itemCount == 1 ? "1 item" : "\(itemCount.formatted()) items"
+        if selectedCount > 1 {
+            let total = shownCount ?? itemCount
+            count = "\(selectedCount.formatted()) of \(total.formatted()) items selected"
+        } else if let shownCount {
+            count = "\(shownCount.formatted()) of \(count)"
+        }
+        guard let availableCapacity else { return count }
+        return "\(count), \(ByteCountFormatter.string(fromByteCount: availableCapacity, countStyle: .file)) available"
+    }
+
+    /// Search results' `summary` with its state: "12 items, searching…" while running, "10,000 items
+    /// (limit reached)" when it stopped at `PaneState.searchResultLimit`.
+    static func searchSummary(_ summary: String, itemCount: Int, isSearching: Bool) -> String {
+        if isSearching { return "\(summary), searching…" }
+        return itemCount >= PaneState.searchResultLimit ? "\(summary) (limit reached)" : summary
+    }
+
+    static func message(for error: DirectoryLoadError) -> String {
+        switch error {
+        case .notFound: "Folder not found"
+        case .permissionDenied: "You don't have permission to view this folder"
+        case .notADirectory: "Not a folder"
+        case .other(let description): description
+        }
+    }
+
+    /// Free space on the volume containing `url`, as Finder reports it. Queried off the main actor.
+    @concurrent
+    static func availableCapacity(at url: URL) async -> Int64? {
+        var url = url
+        url.removeAllCachedResourceValues() // otherwise a revisited URL reports stale free space
+        return try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
+            .volumeAvailableCapacityForImportantUsage
+    }
+}

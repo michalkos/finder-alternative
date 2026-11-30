@@ -1,0 +1,87 @@
+name: FinderAlt
+options:
+  bundleIdPrefix: com.finderalt
+  deploymentTarget:
+    macOS: "26.0"
+  createIntermediateGroups: true
+
+packages:
+  # Auto-updates (the only third-party dependency). Exact version keeps CI's package cache key
+  # (hash of this file) honest; bump deliberately.
+  Sparkle:
+    url: https://github.com/sparkle-project/Sparkle
+    exactVersion: 2.10.1
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    MACOSX_DEPLOYMENT_TARGET: "26.0"
+    CODE_SIGN_IDENTITY: "-"
+    CODE_SIGN_STYLE: Manual
+    ENABLE_HARDENED_RUNTIME: YES
+
+targets:
+  FinderAlt:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources
+        excludes: [App/fa]
+      # The `fa` command-line tool, copied to Contents/Resources/fa (`CommandLineTool` links it).
+      - path: Sources/App/fa
+        buildPhase: resources
+    dependencies:
+      - package: Sparkle
+    info:
+      path: Sources/App/Info.plist
+      properties:
+        CFBundleDisplayName: FinderAlt
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        NSHumanReadableCopyright: "© 2026 Michal Kos"
+        NSPrincipalClass: NSApplication
+        LSApplicationCategoryType: public.app-category.utilities
+        # Session restoration is handled by SessionStore; AppKit's would spawn extra windows.
+        NSQuitAlwaysKeepsWindows: false
+        # Lets `open -a FinderAlt <folder>` and other apps hand folders to us (AppDelegate
+        # `application(_:open:)`). Alternate rank: never claims to be the default folder handler.
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Folder
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [public.folder]
+        # Sparkle: appcast of the latest non-prerelease GitHub Release, and the EdDSA public key
+        # that verifies update archives. Key setup: docs/RELEASING.md ("Sparkle updates").
+        SUFeedURL: https://github.com/michalkos/finder-alternative/releases/latest/download/appcast.xml
+        SUPublicEDKey: DCBXFAmQit4va0aoCpv032cmB2I8M/7c4ziuPRnqEZk=
+        SUEnableAutomaticChecks: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.finderalt.FinderAlt
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ENABLE_APP_SANDBOX: NO
+
+  FinderAltTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - Tests
+    dependencies:
+      - target: FinderAlt
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  FinderAlt:
+    build:
+      targets:
+        FinderAlt: all
+        FinderAltTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - FinderAltTests

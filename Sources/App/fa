@@ -1,0 +1,31 @@
+#!/bin/sh
+# fa: open folders in a new FinderAlt workspace tab, or reveal files in the current tab.
+# Usage: fa [path…]   (no path: the current directory)
+# Bundled as FinderAlt.app/Contents/Resources/fa; Settings ▸ General ▸ Install Command-Line Tool…
+# links it into /usr/local/bin or ~/.local/bin (`CommandLineTool`).
+
+# Check every path before launching anything.
+for arg in "$@"; do
+  if [ ! -e "$arg" ]; then
+    echo "fa: no such file or directory: $arg" >&2
+    exit 1
+  fi
+done
+[ $# -eq 0 ] && set -- .
+
+# Absolute paths without `.` / `..` segments (`open` would keep them in folder paths).
+# Relative paths get a `./` prefix so names starting with `-` aren't read as options.
+for arg in "$@"; do
+  case $arg in /*) ;; *) arg="./$arg" ;; esac
+  if [ -d "$arg" ]; then
+    arg=$(CDPATH= cd "$arg" && pwd) || exit 1
+  else
+    dir=${arg%/*}
+    dir=$(CDPATH= cd "${dir:-/}" && pwd) || exit 1
+    arg="${dir%/}/${arg##*/}"
+  fi
+  set -- "$@" "$arg"
+  shift
+done
+
+exec open -b com.finderalt.FinderAlt "$@"
