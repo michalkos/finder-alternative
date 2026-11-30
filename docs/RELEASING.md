@@ -101,9 +101,8 @@ Updates…* stays disabled. Sparkle would otherwise show a "failed to start" ale
    ```
    Keep a backup of the key in your password manager too.
 4. **Public hosting.** The app downloads the appcast and the zip without credentials, so the
-   repository must be public, or the release assets must be hosted somewhere public (see the
-   note at the top). In the second case, change `SUFeedURL` and `--download-url-prefix` in
-   `scripts/appcast.sh`.
+   release assets must be public. They are, because the repository is public. If they ever move
+   elsewhere, change `SUFeedURL` and `--download-url-prefix` in `scripts/appcast.sh`.
 
 Builds released before step 2 contain the placeholder key, so they never check for updates.
 Users of those builds have to update by hand once.
