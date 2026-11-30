@@ -1,0 +1,39 @@
+name: Bug report
+description: Something in FinderAlt doesn't work as it should.
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open a folder with …
+        2. Press …
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: FinderAlt version
+      description: FinderAlt → About FinderAlt.
+    validations:
+      required: true
+  - type: input
+    id: macos-version
+    attributes:
+      label: macOS version
+      placeholder: "26.1 (Apple silicon)"
+    validations:
+      required: true
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, crash logs (Console → Crash Reports), the kind of volume involved (network share, external drive, iCloud).

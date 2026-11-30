@@ -1,0 +1,11 @@
+# Keeps the workflow actions (pinned to commit SHAs) current. Sparkle is pinned in project.yml,
+# which Dependabot can't read, so it is updated by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

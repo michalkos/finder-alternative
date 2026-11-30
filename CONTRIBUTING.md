@@ -75,14 +75,16 @@ main-thread stall over 50ms during scrolling or churn. Put the numbers in the ch
   work.
 - **Keep [`docs/FEATURES.md`](docs/FEATURES.md) current.** Any change that adds, changes or removes user-visible
   behavior (features, shortcuts, menu entries, settings) updates it in the same commit.
-- Planned work and ideas are tracked in GitHub Issues.
+- Planned work and ideas are tracked in GitHub Issues; questions go to Discussions. Report security
+  problems privately, as described in [`SECURITY.md`](SECURITY.md).
 
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `master`: XcodeGen, then a single
 `xcodebuild test` on a `macos-26` runner with Xcode 26.6. Changes that only touch Markdown, `docs/` or
 `LICENSE` skip it. If tests fail, the result bundle is uploaded as the `TestResults` artifact. Make sure
-the build and tests pass locally first; CI minutes on macOS are expensive. Releases are a separate
+the build and tests pass locally first. CI on pull requests from first-time contributors waits for a
+maintainer's approval. Releases are a separate
 workflow, described in [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## License
