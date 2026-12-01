@@ -85,7 +85,12 @@ final class FileOperationsController {
         alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
         Task {
             guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
-            await run(operation, in: workspace)
+            // Trash/delete act on the active pane's selection: once done, select the row below it (like Finder).
+            let pane = workspace.activePane, removed = operation.sources
+            let next = pane.rowAfterRemoving(removed)
+            guard await run(operation, in: workspace) != nil, let next,
+                  pane.selection.isSubset(of: Set(removed)) else { return }
+            pane.selection = [next]
         }
     }
 

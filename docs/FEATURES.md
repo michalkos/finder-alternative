@@ -37,7 +37,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Copy (⌘C), Paste (⌘V), Move Items Here (⌥⌘V); Copy as Pathname (⌥⌘C; current folder when nothing is selected).
 - New Folder (⇧⌘N) and New File (⌥⌘N, empty `untitled.txt`), both followed by inline rename.
 - Inline rename with Return (name stem pre-selected; Esc cancels).
-- Move to Trash (⌘⌫) with a confirmation sheet (Return to confirm, Esc to cancel). Delete Immediately… (⌥⌘⌫, hold ⌥ in the menu) asks for its own confirmation.
+- Move to Trash (⌘⌫) with a confirmation sheet (Return to confirm, Esc to cancel). Delete Immediately… (⌥⌘⌫, hold ⌥ in the menu) asks for its own confirmation. Afterwards the row below the removed items is selected (or the one above, at the end of the list).
 - Compress (File menu, context menu): a zip next to the items, named like Finder's (`Name.zip`, `Archive.zip` for several, `… 2.zip` if taken). Hold ⌥ for Compress with Password…: asks for the password twice (up to 80 bytes) and makes an encrypted (ZipCrypto, weak) zip. Disabled in tag/search views.
 - Undo / Redo (⌘Z / ⇧⌘Z) for copy, move, rename, trash, new folder/file, compress. Delete Immediately can't be undone.
 - Conflict sheet: Keep Both, Replace, Skip, Stop, with "Apply to All" for multi-item operations.

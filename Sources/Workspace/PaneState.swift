@@ -565,6 +565,23 @@ final class PaneState {
         return rows
     }
 
+    /// The row to select once `removed` (trashed or deleted items) leave the list, so the user can carry on
+    /// from there: the first remaining row below the last removed one, else the last remaining row above it.
+    func rowAfterRemoving(_ removed: [URL]) -> URL? {
+        Self.rowAfterRemoving(removed, from: Self.flattened(visibleItems, expanded: expanded))
+    }
+
+    /// `rowAfterRemoving` on explicit `rows`. A removed folder takes its expanded children with it.
+    nonisolated static func rowAfterRemoving(_ removed: [URL], from rows: [FileItem]) -> URL? {
+        let paths = removed.map(\.standardizedFileURL.path)
+        func isRemoved(_ item: FileItem) -> Bool {
+            let path = item.url.standardizedFileURL.path
+            return paths.contains { path == $0 || path.hasPrefix($0 + "/") }
+        }
+        guard let last = rows.lastIndex(where: isRemoved) else { return nil }
+        return (rows[(last + 1)...].first { !isRemoved($0) } ?? rows[..<last].last { !isRemoved($0) })?.url
+    }
+
     /// `items` whose name matches `filter`; all of them for an empty filter. Plain text matches name
     /// substrings case- and diacritic-insensitively. Text starting with "/" (never part of a file name)
     /// is a case-insensitive regular expression, closing "/" optional (`/^img_\d+\.jpe?g$/`); an invalid

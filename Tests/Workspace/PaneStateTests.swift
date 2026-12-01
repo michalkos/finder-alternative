@@ -359,6 +359,25 @@ struct PaneStateTests {
         #expect(rows.map(\.url.path) == ["/r/a", "/r/a/x", "/r/a/x/f", "/r/a/g", "/r/b", "/r/z"])
     }
 
+    @Test func rowAfterRemovingIsTheNextRowBelowElseAbove() {
+        func item(_ path: String, folder: Bool = false) -> FileItem {
+            FileItem(
+                url: URL(filePath: path, directoryHint: folder ? .isDirectory : .notDirectory), name: (path as NSString).lastPathComponent,
+                isDirectory: folder, isPackage: false, size: nil, modificationDate: nil, isHidden: false, kind: ""
+            )
+        }
+        let rows = [item("/r/a", folder: true), item("/r/a/x"), item("/r/b"), item("/r/c"), item("/r/d")]
+        func next(_ paths: String...) -> String? {
+            PaneState.rowAfterRemoving(paths.map { URL(filePath: $0) }, from: rows)?.path
+        }
+        #expect(next("/r/b") == "/r/c")
+        #expect(next("/r/b", "/r/d") == "/r/c") // after the last removed row there's none: the nearest above
+        #expect(next("/r/a") == "/r/b") // the folder's expanded children go with it
+        #expect(next("/r/a/x") == "/r/b")
+        #expect(next("/r/d") == "/r/c")
+        #expect(next("/r/a", "/r/b", "/r/c", "/r/d") == nil)
+    }
+
     @Test func selectionAcrossLevelsSurvivesReloadsAndCollapseDropsHiddenOnes() async throws {
         let pane = PaneState(url: dir.url)
         await pane.waitForLoads()
