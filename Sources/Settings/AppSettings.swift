@@ -14,6 +14,7 @@ final class AppSettings {
         static let sidebarSectionOrder = "sidebarSectionOrder"
         static let fileListColumns = "fileListColumns"
         static let calculatesFolderSizes = "calculateAllSizes"
+        static let showsTrashInSidebar = "showsTrashInSidebar"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -52,6 +53,12 @@ final class AppSettings {
         didSet { defaults.set(calculatesFolderSizes, forKey: Keys.calculatesFolderSizes) }
     }
 
+    /// The Trash row in Favorites (off by default: listing the Trash needs Full Disk Access);
+    /// `SidebarStore.showsTrash` mirrors it.
+    var showsTrashInSidebar: Bool {
+        didSet { defaults.set(showsTrashInSidebar, forKey: Keys.showsTrashInSidebar) }
+    }
+
     /// The apps behind Open in Terminal / Editor as `ExternalApp.appURL` resolves them (no editor = none chosen).
     private(set) var appURLs: [ExternalApp: URL] = [:]
 
@@ -68,6 +75,7 @@ final class AppSettings {
         fileListColumns = defaults.data(forKey: Keys.fileListColumns)
             .flatMap { try? JSONDecoder().decode(FileListColumns.self, from: $0) } ?? FileListColumns()
         calculatesFolderSizes = defaults.bool(forKey: Keys.calculatesFolderSizes)
+        showsTrashInSidebar = defaults.bool(forKey: Keys.showsTrashInSidebar)
         refreshAppURLs()
     }
 

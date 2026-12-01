@@ -74,7 +74,7 @@ struct SettingsView: View {
         var height: CGFloat {
             switch self {
             case .general: 400
-            case .sidebar: 260
+            case .sidebar: 360
             case .columns: 470
             case .defaultViewer: 225
             }
@@ -152,6 +152,12 @@ struct SettingsView: View {
             } footer: {
                 Text("Drag a row onto another to reorder, or right-click it. Custom groups follow these sections.")
                     .foregroundStyle(.secondary)
+            }
+            Section {
+                Toggle(isOn: $settings.showsTrashInSidebar) {
+                    Text("Show Trash in Favorites")
+                    Text("Pairpane needs Full Disk Access to list the Trash. Go ▸ Trash works either way.")
+                }
             }
         }
     }

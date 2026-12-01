@@ -75,6 +75,8 @@ final class SidebarStore {
     var hiddenSections: Set<SidebarSection.ID> = []
     /// Order of the built-in sections (`AppSettings.sidebarSectionOrder`); custom groups follow them.
     var sectionOrder: [SidebarSection.ID] = SidebarSection.ID.builtIn
+    /// Whether Favorites lists the Trash (`AppSettings.showsTrashInSidebar`).
+    var showsTrash = false
     /// Devices, Tags, Favorites (Recent Folders is built from `recentFolders`).
     private var builtInSections: [SidebarSection]
 
@@ -82,7 +84,11 @@ final class SidebarStore {
         let builtIn = sectionOrder.compactMap { id -> SidebarSection? in
             id == .recents
                 ? (recentFolders.urls.isEmpty ? nil : Self.section(for: recentFolders))
-                : builtInSections.first { $0.id == id }
+                : builtInSections.first { $0.id == id }.map { section in
+                    var section = section
+                    if !showsTrash { section.items.removeAll { $0.url.map { Trash.isTrash($0) } == true } }
+                    return section
+                }
         }
         return (builtIn + customGroups.groups.map { Self.section(for: $0, missing: missingPins) })
             .filter { !hiddenSections.contains($0.id) }
@@ -336,7 +342,7 @@ final class SidebarStore {
 
     // MARK: Favorites
 
-    /// Built-in Favorites in display order, Trash last. Developer and iCloud Drive are listed only if they exist.
+    /// Built-in Favorites in display order, Trash last (`sections` leaves it out unless `showsTrash`). Developer and iCloud Drive are listed only if they exist.
     nonisolated static func favorites(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }

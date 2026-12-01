@@ -40,7 +40,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - New Folder (⇧⌘N) and New File (⌥⌘N, empty `untitled.txt`), both followed by inline rename.
 - Inline rename with Return (name stem pre-selected; Esc cancels).
 - Move to Trash (⌘⌫) with a confirmation sheet (Return to confirm, Esc to cancel). Delete Immediately… (⌥⌘⌫, hold ⌥ in the menu) asks for its own confirmation. Afterwards the row below the removed items is selected (or the one above, at the end of the list).
-- Trash (Favorites or Go ▸ Trash) shows your Trash folder. macOS lets only apps with Full Disk Access read it: without access the pane says so and offers Open Privacy Settings…. In the Trash, Move to Trash becomes Put Back (⌘⌫, File menu, context menu, toolbar): the selected items return to where they were trashed from (undoable); items whose original location is unknown stay, with an alert. New Folder/File, Paste, Compress and Copy/Move to Other Pane into it are disabled there.
+- Trash (Go ▸ Trash, or Favorites when turned on in Settings ▸ Sidebar) shows your Trash folder. macOS lets only apps with Full Disk Access read it: without access the pane says so and offers Open Privacy Settings…. In the Trash, Move to Trash becomes Put Back (⌘⌫, File menu, context menu, toolbar): the selected items return to where they were trashed from (undoable); items whose original location is unknown stay, with an alert. New Folder/File, Paste, Compress and Copy/Move to Other Pane into it are disabled there.
 - File ▸ Eject “Name” (⌘E) ejects the drive or share holding the selected item, or else the active pane's folder; the pane then moves off the gone volume.
 - Empty Trash… (app menu, ⇧⌘⌫) asks for confirmation (with the item count), then permanently deletes everything in the Trash, including items trashed from other volumes (the Trash view lists only the startup disk's). Without Full Disk Access it explains how to grant it.
 - Compress (File menu, context menu): a zip next to the items, named like Finder's (`Name.zip`, `Archive.zip` for several, `… 2.zip` if taken). Hold ⌥ for Compress with Password…: asks for the password twice (up to 80 bytes) and makes an encrypted (ZipCrypto, weak) zip. Disabled in tag/search views.
@@ -68,7 +68,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Devices: mounted volumes with live free space and an eject button for every non-internal one: external and removable drives, disk images, and network shares (which it unmounts). Right-click ▸ Eject does the same; a failed eject (e.g. a file still open on the drive) shows why.
 - Recent Folders: the last 15 folders shown in either pane, except the Trash (collapsed by default).
 - Tags: Finder color tags plus custom tags in use; clicking one shows all tagged files as a live, read-only virtual folder.
-- Favorites: Home, Desktop, Documents, Developer, Downloads, Applications, iCloud Drive (when present), Trash.
+- Favorites: Home, Desktop, Documents, Developer, Downloads, Applications, iCloud Drive (when present), and Trash when turned on in Settings ▸ Sidebar.
 - Custom groups: create/rename/delete groups; pin folders by dragging them between a group's rows or onto its header; reorder by drag, also across groups. Per-pin: Open in Opposite Pane, Reveal Parent Folder, Change Icon… (SF Symbol picker), Rename Alias…, Move to Group ▸, Remove from Sidebar. Missing folders are dimmed, never removed.
 
 ## Session memory
@@ -77,7 +77,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 
 ## Settings (⌘,)
 - General: summon mode, default for showing hidden files, Terminal and editor apps, Install Command-Line Tool….
-- Sidebar: show/hide and reorder the built-in sections.
+- Sidebar: show/hide and reorder the built-in sections; Show Trash in Favorites (off by default).
 - Columns: which file list columns show (both panes); Calculate all sizes.
 - Default Viewer: set Pairpane as the default file viewer for other apps' "Show in Finder" reveals, and restore Finder; also shows (read-only) which app opens folders. Limits in `README.md`.
 

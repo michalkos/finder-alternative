@@ -75,6 +75,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         let sidebarStore = SidebarStore(restoring: saved?.sidebar ?? SidebarSnapshot())
         sidebarStore.hiddenSections = settings.hiddenSidebarSections
         sidebarStore.sectionOrder = settings.sidebarSectionOrder
+        sidebarStore.showsTrash = settings.showsTrashInSidebar
         self.sidebarStore = sidebarStore
         let fileOperations = FileOperationsController(window: window)
         self.fileOperations = fileOperations
@@ -271,6 +272,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         Task {
             for await order in Observations({ settings.sidebarSectionOrder }) {
                 if sidebarStore.sectionOrder != order { sidebarStore.sectionOrder = order }
+            }
+        }
+        Task {
+            for await showsTrash in Observations({ settings.showsTrashInSidebar }) {
+                if sidebarStore.showsTrash != showsTrash { sidebarStore.showsTrash = showsTrash }
             }
         }
         Task {

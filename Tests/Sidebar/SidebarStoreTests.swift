@@ -134,6 +134,15 @@ struct SidebarHiddenSectionsTests {
         #expect(!store.snapshot.recentFolders.urls.isEmpty)
     }
 
+    @Test func trashIsListedOnlyWhenShown() {
+        let store = SidebarStore(favorites: SidebarStore.favorites(exists: { _ in false }))
+        func favorites() -> [String] { store.sections.first { $0.id == .favorites }!.items.map(\.title) }
+        #expect(!favorites().contains("Trash"))
+
+        store.showsTrash = true
+        #expect(favorites().last == "Trash")
+    }
+
     @Test func builtInSectionsFollowSectionOrderBeforeCustomGroups() {
         let store = SidebarStore(favorites: [])
         store.updateGroups { $0.addGroup(named: "Work") }
