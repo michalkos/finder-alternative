@@ -45,10 +45,30 @@ struct SidebarDevicesTests {
             volume("/", "Macintosh HD") { $0.isRootFileSystem = true; $0.isInternal = true; $0.isEjectable = true },
             volume("/Volumes/USB", "USB") { $0.isRemovable = true; $0.availableCapacity = 42 },
             volume("/Volumes/Share", "Share") { $0.isLocal = false },
+            // USB SSDs report neither ejectable nor removable, only not internal.
+            volume("/Volumes/T5", "T5"),
+            volume("/Volumes/Data", "Data") { $0.isInternal = true },
         ])
-        #expect(items.map(\.isEjectable) == [false, true, true])
-        #expect(items.map(\.symbolName) == ["internaldrive", "network", "externaldrive"])
+        #expect(items.map(\.title) == ["Macintosh HD", "Data", "Share", "T5", "USB"])
+        #expect(items.map(\.isEjectable) == [false, false, true, true, true])
+        #expect(items.map(\.symbolName) == ["internaldrive", "internaldrive", "network", "externaldrive", "externaldrive"])
         #expect(items.last?.availableCapacity == 42)
+    }
+
+    @Test func ejectableDeviceIsTheVolumeContainingTheURL() {
+        let items = SidebarStore.devices(from: [
+            volume("/", "Macintosh HD") { $0.isRootFileSystem = true; $0.isInternal = true },
+            volume("/Volumes/USB", "USB"),
+            volume("/Volumes/USB 2", "USB 2"),
+        ])
+        func eject(_ path: String) -> String? {
+            SidebarStore.ejectableDevice(containing: URL(filePath: path), in: items)?.title
+        }
+        #expect(eject("/Volumes/USB") == "USB")
+        #expect(eject("/Volumes/USB/Photos/a.jpg") == "USB")
+        #expect(eject("/Volumes/USB 2/x") == "USB 2")
+        #expect(eject("/Users/me") == nil)
+        #expect(eject("/Volumes") == nil)
     }
 }
 

@@ -9,7 +9,7 @@ struct SidebarItem: Hashable, Sendable {
     let symbolName: String
     /// Free space shown right-aligned (Devices only).
     var availableCapacity: Int64? = nil
-    /// Shows an inline eject button (removable/ejectable Devices only).
+    /// Shows an inline eject button and allows Eject (non-startup external, removable and network Devices).
     var isEjectable = false
     /// The `PinnedFolder` id for custom-group rows; nil for built-in sections.
     var pinID: UUID? = nil
@@ -175,6 +175,18 @@ final class SidebarStore {
         }
     }
 
+    /// The Devices rows (kept up to date even while the section is hidden).
+    var devices: [SidebarItem] { builtInSections.first { $0.id == .devices }?.items ?? [] }
+
+    /// The ejectable Devices row whose volume is `url` or contains it, or nil. Drives File ▸ Eject.
+    nonisolated static func ejectableDevice(containing url: URL, in devices: [SidebarItem]) -> SidebarItem? {
+        let path = url.standardizedFileURL.pathComponents
+        return devices.first { item in
+            guard item.isEjectable, let volume = item.url?.standardizedFileURL.pathComponents else { return false }
+            return path.starts(with: volume)
+        }
+    }
+
     /// Unmounts the volume and ejects its disk (all partitions); a network volume is just unmounted.
     /// The unmount notification then refreshes Devices; errors are for the caller to present.
     func eject(_ volumeURL: URL) async throws {
@@ -183,7 +195,8 @@ final class SidebarStore {
     }
 
     /// Devices rows for the user-visible volumes: browsable, not under `/System/Volumes`,
-    /// startup disk first, then by name. Removable, ejectable and network volumes get an eject button.
+    /// startup disk first, then by name. Every volume except internal ones gets an eject button, as
+    /// in Finder: many external drives (e.g. USB SSDs) report themselves as neither ejectable nor removable.
     nonisolated static func devices(from volumes: [VolumeInfo]) -> [SidebarItem] {
         volumes
             .filter { $0.isBrowsable && !$0.url.path.hasPrefix("/System/Volumes/") }
@@ -197,7 +210,8 @@ final class SidebarStore {
                     title: volume.name,
                     symbolName: !volume.isLocal ? "network" : volume.isInternal ? "internaldrive" : "externaldrive",
                     availableCapacity: volume.availableCapacity,
-                    isEjectable: !volume.isRootFileSystem && (volume.isEjectable || volume.isRemovable || !volume.isLocal)
+                    isEjectable: !volume.isRootFileSystem
+                        && (volume.isEjectable || volume.isRemovable || !volume.isInternal || !volume.isLocal)
                 )
             }
     }

@@ -62,6 +62,9 @@ enum MainMenu {
         let delete = fileMenu.addItem(withTitle: "Delete Immediately…", action: #selector(MainWindowController.deleteImmediately(_:)), keyEquivalent: "\u{8}")
         delete.keyEquivalentModifierMask = [.option, .command]
         delete.isAlternate = true
+        fileMenu.addItem(.separator())
+        // Titled with the volume's name during validation.
+        fileMenu.addItem(withTitle: "Eject", action: #selector(MainWindowController.ejectVolume(_:)), keyEquivalent: "e")
         mainMenu.addItem(submenuItem(fileMenu))
 
         // Copy/Paste use the standard selectors, so text fields handle them while editing and

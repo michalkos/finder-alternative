@@ -22,6 +22,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private var workspace: WorkspaceSplitViewController { tabsView.workspace }
     private let fileOperations: FileOperationsController
     private let sidebarStore: SidebarStore
+    private let sidebar: SidebarViewController
     private let summoner: WindowSummoner
     private let session: SessionStore
     /// Last window frame outside full screen, and last expanded sidebar width: what the session saves.
@@ -98,6 +99,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
                 pane.selection = [url] // kept once the parent's listing contains it
             }
         }
+        self.sidebar = sidebar
         sidebarItem = NSSplitViewItem(sidebarWithViewController: sidebar)
         sidebarItem.minimumThickness = 160
         sidebarItem.maximumThickness = 400
@@ -713,6 +715,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     /// ⇧⌘⌫ (app menu): permanently deletes everything in the Trash, every volume's, after a confirmation.
     @objc func emptyTrash(_ sender: Any?) { fileOperations.confirmAndEmptyTrash(in: workspaceState) }
 
+    // MARK: Eject
+
+    /// The ejectable volume holding the first selected item, else the active pane's folder.
+    private var volumeToEject: SidebarItem? {
+        (selectedURLs.first ?? workspaceState.activePane.currentURL)
+            .flatMap { SidebarStore.ejectableDevice(containing: $0, in: sidebarStore.devices) }
+    }
+
+    @objc func ejectVolume(_ sender: Any?) {
+        guard let volume = volumeToEject else { return }
+        sidebar.eject(volume)
+    }
+
     // MARK: Open in Terminal / Editor
 
     /// The single selected folder, else the active pane's folder (see `ExternalApp.folder`).
@@ -770,6 +785,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         }
         if menuItem.action == #selector(openInTerminal(_:)) { menuItem.title = ExternalApp.terminal.menuTitle() }
         if menuItem.action == #selector(openInEditor(_:)) { menuItem.title = ExternalApp.editor.menuTitle() }
+        if menuItem.action == #selector(ejectVolume(_:)) { menuItem.title = volumeToEject.map { "Eject “\($0.title)”" } ?? "Eject" }
         let sort = workspaceState.activePane.sort
         if menuItem.action == #selector(sortByKey(_:)) {
             let key = (menuItem.representedObject as? String).flatMap(FileSortKey.init(rawValue:))
@@ -807,6 +823,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         let isEditingText = window?.firstResponder is NSText
         switch action {
         case #selector(newWorkspaceTab(_:)), #selector(emptyTrash(_:)), #selector(connectToServer(_:)): return window?.attachedSheet == nil
+        case #selector(ejectVolume(_:)): return window?.attachedSheet == nil && volumeToEject != nil
         case #selector(nextWorkspaceTab(_:)), #selector(previousWorkspaceTab(_:)):
             return window?.attachedSheet == nil && hasMultipleWorkspaceTabs
         case #selector(openSelection(_:)), #selector(toggleQuickLook(_:)), #selector(copy(_:)): return hasSelection

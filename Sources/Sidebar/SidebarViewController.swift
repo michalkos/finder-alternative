@@ -131,9 +131,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         outlineView.selectRowIndexes(row >= 0 ? [row] : [], byExtendingSelection: false)
     }
 
-    /// Ejects off the main actor; on failure shows an alert sheet. Success needs no UI:
-    /// the unmount notification removes the row.
-    private func eject(_ item: SidebarItem) {
+    /// Ejects a Devices row's volume off the main actor; on failure shows an alert sheet. Success
+    /// needs no UI: the unmount notification removes the row. Also File ▸ Eject's action.
+    func eject(_ item: SidebarItem) {
         guard let volume = item.url else { return }
         Task {
             do {
@@ -192,7 +192,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     }
 
     /// Plan §4.4 entry actions. Built-in folder rows (Devices, Recent Folders, Favorites) get the open
-    /// actions plus "Add to Group"; Tags rows only "Open in Opposite Pane".
+    /// actions plus "Add to Group" (and Eject for ejectable Devices); Tags rows only "Open in Opposite Pane".
     private func addEntryActions(for item: SidebarItem, to menu: NSMenu) {
         let store = store
         menu.addItem(ActionMenuItem("Open in Opposite Pane") { [weak self] in self?.open(item, in: .inactivePane) })
@@ -203,6 +203,10 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         menu.addItem(.separator())
         guard let pin = item.pinID else {
             menu.addItem(addToGroupMenuItem(pinning: [url]))
+            if item.isEjectable {
+                menu.addItem(.separator())
+                menu.addItem(ActionMenuItem("Eject “\(item.title)”") { [weak self] in self?.eject(item) })
+            }
             return
         }
         menu.addItem(ActionMenuItem("Change Icon…") { [weak self] in self?.changeIcon(pin) })
