@@ -42,6 +42,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Undo / Redo (⌘Z / ⇧⌘Z) for copy, move, rename, trash, new folder/file, compress. Delete Immediately can't be undone.
 - Conflict sheet: Keep Both, Replace, Skip, Stop, with "Apply to All" for multi-item operations.
 - Progress sheet with Cancel for operations longer than ~0.5s; results are selected afterwards.
+- Copies within one APFS volume are copy-on-write clones: near-instant and take no extra space until edited. Copies to another volume show byte progress.
 - Refresh (⌘R).
 - Get Info (⌘I): an info window per selected item (or for the current folder): kind, path, size (Calculate for folders), dates, Hide Extension, Hidden; editable permissions (R/W/X grid or octal), owner, group, Locked; More Info (Spotlight: content created, last opened, dimensions, duration, version, where from; long values collapsed behind Show More); tags (add/remove; typing suggests the color tags and tags in use); comments.
 - Share… (context menu): the system share popover.

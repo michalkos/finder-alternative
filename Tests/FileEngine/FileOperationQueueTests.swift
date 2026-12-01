@@ -33,12 +33,20 @@ struct FileOperationQueueTests {
 
     // MARK: Operations
 
-    @Test func copiesFilesAndFoldersWithByteProgress() async throws {
+    /// Queue whose copies count as cross-volume, so they copy bytes instead of cloning.
+    private func crossVolumeQueue() -> FileOperationQueue { FileOperationQueue(isSameVolume: { _, _ in false }) }
+
+    private static var tempVolumeClones: Bool {
+        let key = URLResourceKey.volumeSupportsFileCloningKey
+        return (try? FileManager.default.temporaryDirectory.resourceValues(forKeys: [key]).volumeSupportsFileCloning) ?? false
+    }
+
+    @Test func crossVolumeCopyCopiesFilesAndFoldersWithByteProgress() async throws {
         let a = try dir.file("src/a.txt", contents: "hello")
         let folder = try dir.folder("src/sub")
         try dir.file("src/sub/b.txt", contents: "world!")
 
-        let job = await FileOperationQueue().enqueue(.copy([a, folder], into: dst))
+        let job = await crossVolumeQueue().enqueue(.copy([a, folder], into: dst))
         let result = try await job.result()
         var last = FileOperationProgress()
         for await progress in job.progress { last = progress }
@@ -48,6 +56,25 @@ struct FileOperationQueueTests {
         #expect(contents(a) == "hello") // source kept
         #expect(last.completedItems == 2 && last.totalItems == 2)
         #expect(last.totalBytes == 11 && last.completedBytes == 11)
+    }
+
+    @Test(.enabled(if: tempVolumeClones, "temp volume doesn't support cloning"))
+    func sameVolumeCopyClonesWithoutSizingOrByteProgress() async throws {
+        let a = try dir.file("src/a.txt", contents: "hello")
+        let folder = try dir.folder("src/sub")
+        try dir.file("src/sub/b.txt", contents: "world!")
+
+        let job = await FileOperationQueue().enqueue(.copy([a, folder], into: dst))
+        #expect(try await job.result().map(\.lastPathComponent) == ["a.txt", "sub"])
+        var last = FileOperationProgress()
+        for await progress in job.progress { last = progress }
+
+        #expect(contents(dst.appending(path: "sub/b.txt")) == "world!")
+        #expect(last.completedItems == 2 && last.totalBytes == 0 && last.completedBytes == 0)
+        for path in ["a.txt", "sub/b.txt"] {
+            let values = try dst.appending(path: path).resourceValues(forKeys: [.mayShareFileContentKey])
+            #expect(values.mayShareFileContent == true, "\(path) wasn't cloned")
+        }
     }
 
     @Test func sameVolumeMoveRenamesWithoutCopyingData() async throws {
@@ -64,8 +91,7 @@ struct FileOperationQueueTests {
     @Test func crossVolumeMoveCopiesThenDeletes() async throws {
         let folder = try dir.folder("src/sub")
         try dir.file("src/sub/b.txt", contents: "abc")
-        let queue = FileOperationQueue(isSameVolume: { _, _ in false })
-        let job = await queue.enqueue(.move([folder], into: dst))
+        let job = await crossVolumeQueue().enqueue(.move([folder], into: dst))
         _ = try await job.result()
         var last = FileOperationProgress()
         for await progress in job.progress { last = progress }
@@ -291,7 +317,7 @@ struct FileOperationQueueTests {
     @Test func cancelMidCopyRemovesPartialDestination() async throws {
         let big = src.appending(path: "big.bin")
         try Data(count: 256 << 20).write(to: big) // 256 MB of zeros, copied in many chunks
-        let job = await FileOperationQueue().enqueue(.copy([big], into: dst))
+        let job = await crossVolumeQueue().enqueue(.copy([big], into: dst))
 
         for await progress in job.progress where progress.completedBytes > 0 {
             job.cancel()

@@ -92,7 +92,8 @@ typealias ConflictResolver = @Sendable (FileConflict) async -> ConflictDecision
 struct FileOperationProgress: Sendable, Equatable {
     var completedItems = 0
     var totalItems = 0
-    /// Data bytes copied so far; stays 0 for operations that don't copy data (rename, trash, delete, same-volume move).
+    /// Data bytes copied so far; stays 0 for operations that don't copy data (rename, trash, delete,
+    /// same-volume move, same-volume copy on a cloning volume).
     var completedBytes: Int64 = 0
     var totalBytes: Int64 = 0
     /// The top-level item being processed.
@@ -279,15 +280,19 @@ struct FileOperationRunner: Sendable {
         resolveConflict: ConflictResolver,
         report: @Sendable (FileOperationProgress) -> Void
     ) async throws -> [FileMove] {
-        // Same-volume moves are renames: no data is copied, so only items are counted.
-        let copies = sources.map { !move || !isSameVolume($0, folder) }
+        // Only byte copies are sized up front: renames and clones finish without copying data.
+        let canClone = Self.supportsCloning(folder)
+        let methods = sources.map { source -> TransferMethod in
+            guard isSameVolume(source, folder) else { return .copy }
+            return move ? .rename : canClone ? .clone : .copy
+        }
         var progress = FileOperationProgress(totalItems: sources.count)
-        progress.totalBytes = zip(sources, copies).reduce(0) { $0 + ($1.1 ? Self.dataSize(of: $1.0) : 0) }
+        progress.totalBytes = zip(sources, methods).reduce(0) { $0 + ($1.1 == .copy ? Self.dataSize(of: $1.0) : 0) }
         report(progress)
 
         var standingDecision: ConflictDecision.Resolution?
         var results: [FileMove] = []
-        for (source, copies) in zip(sources, copies) {
+        for (source, method) in zip(sources, methods) {
             try Task.checkCancellation()
             progress.currentItem = source
             report(progress)
@@ -325,25 +330,39 @@ struct FileOperationRunner: Sendable {
                 }
             }
 
-            if copies {
+            switch method {
+            case .rename:
+                try FileManager.default.moveItem(at: source, to: destination)
+            case .clone:
+                try Self.copy(source, to: destination, clone: true)
+            case .copy:
                 let bytesBefore = progress.completedBytes
-                try Self.copy(source, to: destination) { copied in
+                try Self.copy(source, to: destination, clone: false) { copied in
                     progress.completedBytes = bytesBefore + copied
                     report(progress)
                 }
                 if move { try FileManager.default.removeItem(at: source) }
-            } else {
-                try FileManager.default.moveItem(at: source, to: destination)
             }
             results.append(FileMove(from: source, to: destination))
         }
         return results
     }
 
+    /// How `transfer` puts one source into the destination folder.
+    private enum TransferMethod {
+        /// Same-volume move: a rename, no data copied.
+        case rename
+        /// Same-volume copy on a volume that supports cloning (APFS): copy-on-write, near-instant.
+        case clone
+        /// Byte copy with progress (other volume, or no cloning); a move then deletes the source.
+        case copy
+    }
+
     /// Copies `source` (file, folder or package, recursively, with metadata) via `copyfile(3)`.
-    /// `onBytes` gets the running total of data bytes copied for this item. Honors task
-    /// cancellation between chunks; on any failure the partial destination is removed.
-    private static func copy(_ source: URL, to destination: URL, onBytes: (Int64) -> Void) throws {
+    /// With `clone`, each file is cloned (copy-on-write) where possible, falling back to a byte copy.
+    /// `onBytes` gets the running total of data bytes copied for this item (cloned files report none).
+    /// Honors task cancellation between files and chunks; on any failure the partial destination is removed.
+    private static func copy(_ source: URL, to destination: URL, clone: Bool, onBytes: (Int64) -> Void = { _ in }) throws {
         try withoutActuallyEscaping(onBytes) { onBytes in
             let context = CopyContext(onBytes: onBytes)
             let state = copyfile_state_alloc()
@@ -363,7 +382,7 @@ struct FileOperationRunner: Sendable {
             defer { unmanaged.release() }
             copyfile_state_set(state, UInt32(COPYFILE_STATE_STATUS_CTX), unmanaged.toOpaque())
 
-            let flags = copyfile_flags_t(COPYFILE_ALL | COPYFILE_RECURSIVE | COPYFILE_NOFOLLOW)
+            let flags = copyfile_flags_t(COPYFILE_ALL | COPYFILE_RECURSIVE | COPYFILE_NOFOLLOW | (clone ? COPYFILE_CLONE : 0))
             if copyfile(source.path, destination.path, state, flags) != 0 {
                 let code = POSIXErrorCode(rawValue: errno) ?? .EIO
                 try? FileManager.default.removeItem(at: destination)
@@ -451,6 +470,10 @@ struct FileOperationRunner: Sendable {
             if !isTaken(candidate) { return candidate }
             number += 1
         }
+    }
+
+    private static func supportsCloning(_ folder: URL) -> Bool {
+        (try? folder.resourceValues(forKeys: [.volumeSupportsFileCloningKey]).volumeSupportsFileCloning) ?? false
     }
 
     /// Total logical size of regular files at or under `url` (0 if unreadable).
