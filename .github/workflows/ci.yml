@@ -53,7 +53,7 @@ jobs:
         run: |
           set -o pipefail
           xcodebuild test \
-            -scheme FinderAlt \
+            -scheme Pairpane \
             -destination 'platform=macOS' \
             -derivedDataPath build \
             -resultBundlePath build/TestResults.xcresult

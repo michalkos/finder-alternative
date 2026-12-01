@@ -3,8 +3,8 @@
 ## Reporting a vulnerability
 
 Please don't open a public issue for security problems. Report them privately through
-[GitHub's private vulnerability reporting](https://github.com/michalkos/finder-alternative/security/advisories/new)
-(*Security → Report a vulnerability*). Include the FinderAlt version, your macOS version and steps to
+[GitHub's private vulnerability reporting](https://github.com/michalkos/pairpane/security/advisories/new)
+(*Security → Report a vulnerability*). Include the Pairpane version, your macOS version and steps to
 reproduce.
 
 You'll get a reply within a week. Fixes ship in a new release and reach installed copies through the

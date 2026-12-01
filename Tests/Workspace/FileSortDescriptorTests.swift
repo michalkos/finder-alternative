@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct FileSortDescriptorTests {
     private static func item(

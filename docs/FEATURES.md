@@ -1,4 +1,4 @@
-# FinderAlt — Features
+# Pairpane — Features
 
 What the app can do today, grouped by area. User-facing: what you can do and how, not how it's built (see `docs/ARCHITECTURE.md` for that). Keep it current: every commit that adds, changes or removes user-visible behavior updates this file.
 
@@ -73,10 +73,10 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - General: summon mode, default for showing hidden files, Terminal and editor apps, Install Command-Line Tool….
 - Sidebar: show/hide and reorder the built-in sections.
 - Columns: which file list columns show (both panes).
-- Default Viewer: set FinderAlt as the default file viewer for other apps' "Show in Finder" reveals, and restore Finder; also shows (read-only) which app opens folders. Limits in `README.md`.
+- Default Viewer: set Pairpane as the default file viewer for other apps' "Show in Finder" reveals, and restore Finder; also shows (read-only) which app opens folders. Limits in `README.md`.
 
 ## Integration
-- App menu ▸ About FinderAlt: standard About panel with version, build and copyright.
+- App menu ▸ About Pairpane: standard About panel with version, build and copyright.
 - Automatic updates (Sparkle): App menu ▸ Check for Updates…, plus daily background checks (on by default via `SUEnableAutomaticChecks`; Sparkle's standard update window). Updates come from the latest non-prerelease GitHub Release. Disabled in builds without a real EdDSA public key (development builds until it is set, unit tests).
-- Folders sent from other apps or `open -a FinderAlt <path>` open in the active pane of a new workspace tab. File and package reveals open the parent and select the requested items in the current tab.
-- `fa` command-line tool: `fa` opens the current folder in a new tab, and `fa <path…>` opens a folder or reveals files; a missing path prints an error and exits 1 without opening anything. Install it with app menu ▸ Install Command-Line Tool… or Settings ▸ General (symlink in `/usr/local/bin` if writable, else `~/.local/bin`; never replaces a file that isn't FinderAlt's).
+- Folders sent from other apps or `open -a Pairpane <path>` open in the active pane of a new workspace tab. File and package reveals open the parent and select the requested items in the current tab.
+- `pairpane` command-line tool: `pairpane` opens the current folder in a new tab, and `pairpane <path…>` opens a folder or reveals files; a missing path prints an error and exits 1 without opening anything. Install it with app menu ▸ Install Command-Line Tool… or Settings ▸ General (symlink in `/usr/local/bin` if writable, else `~/.local/bin`; never replaces a file that isn't Pairpane's).

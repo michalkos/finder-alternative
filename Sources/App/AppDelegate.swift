@@ -23,7 +23,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         AppUpdater.shared.start()
     }
 
-    /// Dock click (or `open -a FinderAlt` without paths) while running.
+    /// Dock click (or `open -a Pairpane` without paths) while running.
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         MainWindowController.shared.summon()
         return false
@@ -36,7 +36,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuItemValidation {
         if !window.isVisible || !window.isOnActiveSpace { MainWindowController.shared.summon() }
     }
 
-    /// Folders and files from `open -a FinderAlt <paths>`, Dock drops and other apps. Can arrive
+    /// Folders and files from `open -a Pairpane <paths>`, Dock drops and other apps. Can arrive
     /// before `applicationDidFinishLaunching`; `shared` is created on first use either way.
     func application(_ application: NSApplication, open urls: [URL]) {
         open(urls, revealingFolders: false)

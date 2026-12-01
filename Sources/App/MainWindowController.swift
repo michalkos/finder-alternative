@@ -49,7 +49,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             backing: .buffered,
             defer: false
         )
-        window.title = "FinderAlt"
+        window.title = "Pairpane"
         window.titlebarAppearsTransparent = true
         window.toolbarStyle = .unified
         window.tabbingMode = .disallowed

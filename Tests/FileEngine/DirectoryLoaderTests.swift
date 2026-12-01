@@ -1,7 +1,7 @@
 import CoreServices
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct DirectoryLoaderTests {
     let loader = DirectoryLoader()

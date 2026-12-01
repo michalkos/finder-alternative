@@ -1,12 +1,12 @@
 import AppKit
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 @MainActor
 struct FileDropTests {
     @Test func readsOnlyFileURLsFromPasteboard() throws {
         let dir = try TempDirectory()
-        let pasteboard = NSPasteboard(name: .init("FinderAltTests-\(UUID().uuidString)"))
+        let pasteboard = NSPasteboard(name: .init("PairpaneTests-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         let files = [try dir.file("a.txt"), try dir.folder("b")]
         pasteboard.clearContents()

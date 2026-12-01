@@ -1,15 +1,15 @@
 import AppKit
 
-/// The bundled `fa` shell script (`Contents/Resources/fa`: opens folders / reveals files in the active
+/// The bundled `pairpane` shell script (`Contents/Resources/pairpane`: opens folders / reveals files in the active
 /// pane via `open -b`) and its installation as a symlink on the user's PATH, from Settings ▸ General
 /// and the app menu (Install Command-Line Tool…). No admin prompt: `/usr/local/bin` only when it's
 /// writable, else `~/.local/bin`.
 enum CommandLineTool {
-    static let name = "fa"
+    static let name = "pairpane"
 
     struct Installation: Equatable {
         var link: URL
-        /// The link's folder is on the user's shell PATH (else `fa` needs the full path until it's added).
+        /// The link's folder is on the user's shell PATH (else `pairpane` needs the full path until it's added).
         var isOnPath: Bool
     }
 
@@ -21,7 +21,7 @@ enum CommandLineTool {
         var errorDescription: String? {
             switch self {
             case .missingScript: "The command-line tool is missing from the app bundle."
-            case .foreignFile(let url): "\(url.path) already exists and doesn't belong to FinderAlt. Remove it, then try again."
+            case .foreignFile(let url): "\(url.path) already exists and doesn't belong to Pairpane. Remove it, then try again."
             }
         }
     }
@@ -29,8 +29,8 @@ enum CommandLineTool {
     static let systemFolder = URL(filePath: "/usr/local/bin", directoryHint: .isDirectory)
     static let userFolder = URL.homeDirectory.appending(path: ".local/bin", directoryHint: .isDirectory)
 
-    /// Links `script` as `fa` into `systemFolder` if it's writable, else into `userFolder` (created if
-    /// needed). An existing link of ours (into any app's `Contents/Resources/fa`, e.g. an older or moved
+    /// Links `script` as `pairpane` into `systemFolder` if it's writable, else into `userFolder` (created if
+    /// needed). An existing link of ours (into any app's `Contents/Resources/pairpane`, e.g. an older or moved
     /// build) is replaced; any other file there is refused. `searchPath` is a `PATH` value.
     static func install(
         script: URL, systemFolder: URL = systemFolder, userFolder: URL = userFolder,
@@ -92,8 +92,8 @@ enum CommandLineTool {
     /// started by an rc file could hold a pipe open forever.
     private static func shellSearchPath() -> String {
         let fallback = ProcessInfo.processInfo.environment["PATH"] ?? ""
-        let marker = "__FINDERALT_PATH__"
-        let outputURL = FileManager.default.temporaryDirectory.appending(path: "finderalt-path-\(UUID().uuidString)")
+        let marker = "__PAIRPANE_PATH__"
+        let outputURL = FileManager.default.temporaryDirectory.appending(path: "pairpane-path-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: outputURL) }
         guard FileManager.default.createFile(atPath: outputURL.path, contents: nil),
               let output = try? FileHandle(forWritingTo: outputURL)

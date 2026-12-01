@@ -1,4 +1,4 @@
-# Releasing FinderAlt
+# Releasing Pairpane
 
 Pushing a tag `v<semver>` (for example `v0.2.0`, or `v0.2.0-beta.1` for a prerelease) runs
 `.github/workflows/release.yml`. The workflow archives the app in Release, signs it with Developer
@@ -70,7 +70,7 @@ gh secret set APPLE_TEAM_ID --env release --body ABCDE12345
 ## Sparkle updates
 
 The app checks `SUFeedURL`
-(`https://github.com/michalkos/finder-alternative/releases/latest/download/appcast.xml`). That URL
+(`https://github.com/michalkos/pairpane/releases/latest/download/appcast.xml`). That URL
 always points at the newest **non-prerelease** GitHub Release, so prereleases are never offered as
 updates and get no appcast. `scripts/appcast.sh` runs Sparkle's `generate_appcast` on the release
 zip. It starts from the previous release's `appcast.xml`, so older entries are kept, signs the new
@@ -125,7 +125,7 @@ The result is written to `build-release/dist/appcast.xml`.
 1. Make sure `master` is green in CI and `docs/FEATURES.md` is current.
 2. Tag the commit and push the tag:
    ```sh
-   git tag -a v0.2.0 -m "FinderAlt 0.2.0"
+   git tag -a v0.2.0 -m "Pairpane 0.2.0"
    git push origin v0.2.0
    ```
 3. Watch the *Release* workflow in the Actions tab. Notarization usually takes a few minutes.
@@ -144,8 +144,8 @@ scripts/release.sh --dry-run                    # version 0.0.0, or the tag on H
 scripts/release.sh --dry-run --version 0.2.0
 ```
 This runs the same archive, dmg and zip steps, but signs ad hoc and skips notarization and
-stapling. The output goes to `build-release/dist/` (gitignored): `FinderAlt-<version>.zip`,
-`FinderAlt-<version>.dmg` and `SHA256SUMS.txt`. The dry-run app keeps Hardened Runtime. Gatekeeper
+stapling. The output goes to `build-release/dist/` (gitignored): `Pairpane-<version>.zip`,
+`Pairpane-<version>.dmg` and `SHA256SUMS.txt`. The dry-run app keeps Hardened Runtime. Gatekeeper
 will block it on other Macs, because ad-hoc signing is only good for local testing.
 
 ## Signed release from your own Mac
@@ -153,12 +153,12 @@ will block it on other Macs, because ad-hoc signing is only good for local testi
 You can do this if the Developer ID certificate is in your login keychain. First store the
 notarization credentials once:
 ```sh
-xcrun notarytool store-credentials finderalt-notary \
+xcrun notarytool store-credentials pairpane-notary \
   --key AuthKey_XXXXXXXXXX.p8 --key-id XXXXXXXXXX --issuer <issuer-id>
 ```
 Then run:
 ```sh
-APPLE_TEAM_ID=ABCDE12345 NOTARY_KEYCHAIN_PROFILE=finderalt-notary scripts/release.sh --version 0.2.0
+APPLE_TEAM_ID=ABCDE12345 NOTARY_KEYCHAIN_PROFILE=pairpane-notary scripts/release.sh --version 0.2.0
 ```
 Set `SIGNING_IDENTITY` if more than one "Developer ID Application" identity is installed.
 

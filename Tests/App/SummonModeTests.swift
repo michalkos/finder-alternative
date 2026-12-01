@@ -1,10 +1,10 @@
 import AppKit
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct SummonModeTests {
     @Test func readsSettingWithDefault() throws {
-        let suite = "FinderAltTests-\(UUID().uuidString)"
+        let suite = "PairpaneTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
 

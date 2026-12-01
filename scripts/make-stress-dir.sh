@@ -2,7 +2,7 @@
 # Fills a folder with COUNT items (default 50000) for performance testing: empty files with varied
 # extensions (so Kind sorting matters) plus one folder per 50 items.
 #
-#   scripts/make-stress-dir.sh /private/tmp/finderalt-stress [COUNT]
+#   scripts/make-stress-dir.sh /private/tmp/pairpane-stress [COUNT]
 #
 # The target must not exist yet (the script never deletes or overwrites anything).
 set -eu

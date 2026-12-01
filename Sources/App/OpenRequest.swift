@@ -1,6 +1,6 @@
 import Foundation
 
-/// Where an external open request (`open -a FinderAlt <paths>`, Dock drops, other apps) lands in
+/// Where an external open request (`open -a Pairpane <paths>`, Dock drops, other apps) lands in
 /// the active pane.
 ///
 /// Rule: the first existing URL decides. A folder is opened (unless `revealingFolders`, as for

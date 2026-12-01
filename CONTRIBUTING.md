@@ -1,6 +1,6 @@
-# Contributing to FinderAlt
+# Contributing to Pairpane
 
-Thanks for helping. This file covers what you need to build FinderAlt and what a change needs before it
+Thanks for helping. This file covers what you need to build Pairpane and what a change needs before it
 lands. How the code fits together is in [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md); the invariants
 the code relies on are listed in [`CLAUDE.md`](CLAUDE.md) ("Key invariants"), which applies to people and
 coding agents alike.
@@ -15,12 +15,12 @@ coding agents alike.
 
 ```sh
 xcodegen generate   # required after adding/removing files or editing project.yml
-xcodebuild -scheme FinderAlt -destination 'platform=macOS' -derivedDataPath build build
-xcodebuild -scheme FinderAlt -destination 'platform=macOS' -derivedDataPath build test
-open build/Build/Products/Debug/FinderAlt.app
+xcodebuild -scheme Pairpane -destination 'platform=macOS' -derivedDataPath build build
+xcodebuild -scheme Pairpane -destination 'platform=macOS' -derivedDataPath build test
+open build/Build/Products/Debug/Pairpane.app
 ```
 
-- **XcodeGen owns the project.** `FinderAlt.xcodeproj` is generated from `project.yml` and gitignored:
+- **XcodeGen owns the project.** `Pairpane.xcodeproj` is generated from `project.yml` and gitignored:
   never edit it, change `project.yml` and regenerate. `Sources/App/Info.plist` is generated from
   `project.yml` `info.properties` too.
 - Editor errors such as "cannot find X in scope" are often SourceKit noise without a build index; trust
@@ -46,7 +46,7 @@ open build/Build/Products/Debug/FinderAlt.app
 ## Tests
 
 - [Swift Testing](https://developer.apple.com/documentation/testing) (`import Testing`, `@Test`,
-  `#expect`) with `@testable import FinderAlt`, not XCTest.
+  `#expect`) with `@testable import Pairpane`, not XCTest.
 - Filesystem tests use temp-folder fixtures from `Tests/TempDirectory.swift`. Tests never touch the real
   Application Support (inject a temp directory into `SessionStore`) or the user's defaults.
 - New logic that isn't pure UI glue gets focused unit tests. Skip smoke tests and tests that only prove
@@ -89,5 +89,5 @@ workflow, described in [`docs/RELEASING.md`](docs/RELEASING.md).
 
 ## License
 
-FinderAlt is licensed under the [GNU General Public License v3.0 or later](LICENSE). By contributing, you
+Pairpane is licensed under the [GNU General Public License v3.0 or later](LICENSE). By contributing, you
 agree that your contributions are licensed under the same terms.

@@ -477,7 +477,7 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
 
 private extension NSPasteboard.PasteboardType {
     /// A pinned entry's id, for drag-reordering inside the sidebar.
-    static let sidebarPin = NSPasteboard.PasteboardType("com.finderalt.sidebar-pin")
+    static let sidebarPin = NSPasteboard.PasteboardType("app.pairpane.sidebar-pin")
 }
 
 /// Menu item that runs a closure (context menus are rebuilt on every open).

@@ -114,7 +114,7 @@ struct SettingsView: View {
                     Button("Install Command-Line Tool…") { Task { await CommandLineTool.installShowingResult() } }
                 }
             } footer: {
-                Text("Links “fa” into /usr/local/bin, or ~/.local/bin if that isn’t writable. “fa” opens the current folder, “fa <path>” opens a folder or reveals a file.")
+                Text("Links “pairpane” into /usr/local/bin, or ~/.local/bin if that isn’t writable. “pairpane” opens the current folder, “pairpane <path>” opens a folder or reveals a file.")
                     .foregroundStyle(.secondary)
             }
         }
@@ -182,13 +182,13 @@ struct SettingsView: View {
                 LabeledContent("“Show in Finder” in other apps", value: fileViewer.revealAppName)
                 LabeledContent("Opening folders", value: fileViewer.folderAppName)
                 HStack {
-                    Button("Set FinderAlt as Default") { fileViewer.makeDefault(true) }
+                    Button("Set Pairpane as Default") { fileViewer.makeDefault(true) }
                         .disabled(fileViewer.revealsHere)
                     Button("Restore Finder") { fileViewer.makeDefault(false) }
                         .disabled(fileViewer.fileViewerID == nil)
                 }
             } footer: {
-                Text("Apps that are already open may keep revealing in Finder until you quit and reopen them, or log out and back in. macOS doesn’t let apps change which app opens folders, so Dock stacks and folders opened from other apps still open in Finder. Finder’s own windows, the Desktop and Open/Save dialogs always stay Finder. Restore Finder before deleting FinderAlt.")
+                Text("Apps that are already open may keep revealing in Finder until you quit and reopen them, or log out and back in. macOS doesn’t let apps change which app opens folders, so Dock stacks and folders opened from other apps still open in Finder. Finder’s own windows, the Desktop and Open/Save dialogs always stay Finder. Restore Finder before deleting Pairpane.")
                     .foregroundStyle(.secondary)
             }
         }

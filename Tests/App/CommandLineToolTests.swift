@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct CommandLineToolTests {
     private let temp: TempDirectory
@@ -10,7 +10,7 @@ struct CommandLineToolTests {
 
     init() throws {
         temp = try TempDirectory()
-        script = try temp.file("New.app/Contents/Resources/fa")
+        script = try temp.file("New.app/Contents/Resources/pairpane")
         system = try temp.folder("usr/local/bin")
         user = temp.url.appending(path: "home/.local/bin", directoryHint: .isDirectory)
     }
@@ -25,7 +25,7 @@ struct CommandLineToolTests {
 
     @Test func linksIntoWritableSystemFolder() throws {
         let installation = try install(searchPath: "/usr/bin:\(system.path)")
-        #expect(installation == .init(link: system.appending(path: "fa"), isOnPath: true))
+        #expect(installation == .init(link: system.appending(path: "pairpane"), isOnPath: true))
         #expect(try destination(of: installation.link) == script.path)
     }
 
@@ -33,7 +33,7 @@ struct CommandLineToolTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: system.path)
         defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: system.path) }
         let installation = try install(searchPath: "/usr/bin:\(system.path)")
-        #expect(installation == .init(link: user.appending(path: "fa"), isOnPath: false))
+        #expect(installation == .init(link: user.appending(path: "pairpane"), isOnPath: false))
         #expect(try destination(of: installation.link) == script.path)
         // Trailing slashes in PATH entries still match.
         #expect(try install(searchPath: user.path + "/").isOnPath)
@@ -41,12 +41,12 @@ struct CommandLineToolTests {
 
     @Test func missingSystemFolderFallsBackToUserFolder() throws {
         try FileManager.default.removeItem(at: system)
-        #expect(try install().link == user.appending(path: "fa"))
+        #expect(try install().link == user.appending(path: "pairpane"))
     }
 
     @Test func replacesOwnLinkEvenWhenDangling() throws {
-        let link = system.appending(path: "fa")
-        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/Old/Gone.app/Contents/Resources/fa")
+        let link = system.appending(path: "pairpane")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/Old/Gone.app/Contents/Resources/pairpane")
         _ = try install()
         #expect(try destination(of: link) == script.path)
         // Reinstalling over the current link works too.
@@ -55,15 +55,15 @@ struct CommandLineToolTests {
     }
 
     @Test func refusesForeignFileAndForeignLink() throws {
-        let link = system.appending(path: "fa")
-        try temp.file("usr/local/bin/fa", contents: "#!/bin/sh\n")
+        let link = system.appending(path: "pairpane")
+        try temp.file("usr/local/bin/pairpane", contents: "#!/bin/sh\n")
         #expect(throws: CommandLineTool.InstallError.foreignFile(link)) { try install() }
         #expect(try String(contentsOf: link, encoding: .utf8) == "#!/bin/sh\n")
 
         try FileManager.default.removeItem(at: link)
-        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/opt/homebrew/bin/fa")
+        try FileManager.default.createSymbolicLink(atPath: link.path, withDestinationPath: "/opt/homebrew/bin/pairpane")
         #expect(throws: CommandLineTool.InstallError.foreignFile(link)) { try install() }
-        #expect(try destination(of: link) == "/opt/homebrew/bin/fa")
+        #expect(try destination(of: link) == "/opt/homebrew/bin/pairpane")
     }
 
     // MARK: Bundled script
@@ -71,7 +71,7 @@ struct CommandLineToolTests {
     /// Runs the bundled script in `directory` with a stub `open` first on PATH that prints its
     /// arguments, so nothing is ever launched.
     private func runScript(_ arguments: [String], in directory: URL) throws -> (status: Int32, stdout: String, stderr: String) {
-        let bundled = try #require(Bundle.main.url(forResource: "fa", withExtension: nil))
+        let bundled = try #require(Bundle.main.url(forResource: "pairpane", withExtension: nil))
         let stub = try temp.file("stub/open", contents: "#!/bin/sh\nprintf '%s\\n' \"$@\"\n")
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: stub.path)
         let process = Process()
@@ -93,7 +93,7 @@ struct CommandLineToolTests {
         let work = try temp.folder("work")
         let result = try runScript([".", "missing.txt"], in: work)
         #expect(result.status == 1)
-        #expect(result.stderr == "fa: no such file or directory: missing.txt\n")
+        #expect(result.stderr == "pairpane: no such file or directory: missing.txt\n")
         #expect(result.stdout.isEmpty)
     }
 
@@ -107,8 +107,8 @@ struct CommandLineToolTests {
         let parent = URL(filePath: sub).deletingLastPathComponent().path
         let noArguments = try runScript([], in: work)
         #expect(noArguments.status == 0)
-        #expect(noArguments.stdout == "-b\ncom.finderalt.FinderAlt\n\(sub)\n")
+        #expect(noArguments.stdout == "-b\napp.pairpane.Pairpane\n\(sub)\n")
         let relative = try runScript(["..", "../a.txt", "/"], in: work)
-        #expect(relative.stdout == "-b\ncom.finderalt.FinderAlt\n\(parent)\n\(parent)/a.txt\n/\n")
+        #expect(relative.stdout == "-b\napp.pairpane.Pairpane\n\(parent)\n\(parent)/a.txt\n/\n")
     }
 }

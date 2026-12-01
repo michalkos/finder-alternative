@@ -1,4 +1,4 @@
-# FinderAlt architecture
+# Pairpane architecture
 
 How the code is put together today. For behavior see [`FEATURES.md`](FEATURES.md); for the hard
 rules agents follow see [`CLAUDE.md`](../CLAUDE.md).
@@ -9,7 +9,7 @@ One app target, no frameworks. Folders under `Sources/` are modules by conventio
 
 | Folder | Owns | Key types |
 |---|---|---|
-| `App/` | Entry point, app delegate, main menu, toolbar, the one window, Spaces summoning, `fa` CLI | `main.swift`, `AppDelegate`, `MainWindowController`, `MainMenu`, `MainToolbar` / `ToolbarButton`, `WindowSummoner`, `OpenRequest`, `OpenWithMenu`, `CommandLineTool`, `AppUpdater` (Sparkle) |
+| `App/` | Entry point, app delegate, main menu, toolbar, the one window, Spaces summoning, `pairpane` CLI | `main.swift`, `AppDelegate`, `MainWindowController`, `MainMenu`, `MainToolbar` / `ToolbarButton`, `WindowSummoner`, `OpenRequest`, `OpenWithMenu`, `CommandLineTool`, `AppUpdater` (Sparkle) |
 | `Workspace/` | Tabs, panes, file views, file operation UI, Get Info | `WorkspaceTabs`, `WorkspaceState`, `PaneState`, `PaneLocation`, `FileBrowser`, `FileListViewController`, `FileIconViewController`, `PaneViewController`, `WorkspaceSplitViewController`, `FileContextMenu`, `FileOperationsController`, `ListUpdate`, `FileSortDescriptor`, `ThumbnailCache` |
 | `Sidebar/` | Sidebar model and outline view | `SidebarStore`, `SidebarViewController`, `CustomGroups`, `RecentFolders`, `FinderTag` |
 | `FileEngine/` | Filesystem I/O, no UI | `DirectoryLoader`, `DirectoryWatcher`, `SpotlightQuery`, `FileOperationQueue` / `FileOperationRunner`, `FileItem`, `FileInfo`, `Archive` |

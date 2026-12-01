@@ -73,9 +73,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           version="${GITHUB_REF_NAME#v}"
-          flags=(--title "FinderAlt $version" --generate-notes --verify-tag)
+          flags=(--title "Pairpane $version" --generate-notes --verify-tag)
           [[ "$version" == *-* ]] && flags+=(--prerelease)
-          assets=(build-release/dist/FinderAlt-"$version".{zip,dmg} build-release/dist/SHA256SUMS.txt)
+          assets=(build-release/dist/Pairpane-"$version".{zip,dmg} build-release/dist/SHA256SUMS.txt)
           [[ -f build-release/dist/appcast.xml ]] && assets+=(build-release/dist/appcast.xml)
           gh release create "$GITHUB_REF_NAME" "${flags[@]}" "${assets[@]}"
 

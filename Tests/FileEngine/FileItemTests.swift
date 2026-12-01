@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct FileItemTests {
     private static func item(_ path: String, size: Int = 0) -> FileItem {

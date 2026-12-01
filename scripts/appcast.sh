@@ -14,7 +14,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 DIST="$ROOT/build-release/dist"
-APP_NAME=FinderAlt
+APP_NAME=Pairpane
 # release.sh archives with -derivedDataPath build-release, so the SPM artifacts land there.
 generate_appcast="$ROOT/build-release/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast"
 

@@ -1,7 +1,7 @@
 import CoreServices
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct DirectoryWatcherTests {
     private let folders = ["/w": URL(filePath: "/w"), "/w/sub": URL(filePath: "/w/sub")]
