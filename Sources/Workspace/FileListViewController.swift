@@ -140,6 +140,12 @@ final class FileListViewController: NSViewController, FileBrowser, NSOutlineView
                 self?.applyColumns(columns)
             }
         })
+        // Folder sizes arrive one at a time (Calculate All Sizes).
+        observations.append(Task { [weak self] in
+            for await _ in Observations({ pane.folderSizes }) {
+                self?.showFolderSizes()
+            }
+        })
         // Selection set by the model (e.g. the sidebar's "Reveal Parent Folder") when items didn't change.
         observations.append(Task { [weak self] in
             for await selection in Observations({ pane.selection }) {
@@ -234,6 +240,14 @@ final class FileListViewController: NSViewController, FileBrowser, NSOutlineView
             outlineView.reloadData(forRowIndexes: update.changed, columnIndexes: IndexSet(outlineView.tableColumns.indices))
         }
         releaseInBackground(old)
+    }
+
+    /// Redraws the visible rows' Size cells; rows scrolled in later read `pane.folderSizes` themselves.
+    private func showFolderSizes() {
+        let column = outlineView.column(withIdentifier: FileColumn.size.identifier)
+        let rows = outlineView.rows(in: outlineView.visibleRect)
+        guard column >= 0, rows.length > 0 else { return }
+        outlineView.reloadData(forRowIndexes: IndexSet(integersIn: Range(rows)!), columnIndexes: [column])
     }
 
     /// Re-shows the model as it is now (after inline editing, which defers updates).
@@ -373,7 +387,9 @@ final class FileListViewController: NSViewController, FileBrowser, NSOutlineView
         case .dateCreated: text = Self.format(item.creationDate)
         case .dateAdded: text = Self.format(item.dateAdded)
         case .lastOpenedDate: text = Self.format(item.lastOpenedDate)
-        case .size: text = item.size.map { ByteCountFormatter.string(fromByteCount: Int64($0), countStyle: .file) } ?? "--"
+        case .size:
+            let size = item.size.map(Int64.init) ?? pane.folderSizes[item]
+            text = size.map { ByteCountFormatter.string(fromByteCount: $0, countStyle: .file) } ?? "--"
         case .kind: text = item.kind
         case .version: text = item.version ?? "--"
         case .tags: text = item.tags.joined(separator: ", ")

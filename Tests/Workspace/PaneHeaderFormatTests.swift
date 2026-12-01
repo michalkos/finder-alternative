@@ -29,6 +29,17 @@ struct PaneHeaderFormatTests {
         #expect(PaneHeaderFormat.summary(itemCount: 12, shownCount: 5, selectedCount: 3, availableCapacity: nil) == "3 of 5 items selected")
     }
 
+    @Test func summaryShowsSizeOfSeveralSelectedItems() {
+        let size = ByteCountFormatter.string(fromByteCount: 14_200_000, countStyle: .file)
+        let free = ByteCountFormatter.string(fromByteCount: 1_500_000_000, countStyle: .file)
+        #expect(
+            PaneHeaderFormat.summary(itemCount: 42, selectedCount: 3, selectedSize: 14_200_000, availableCapacity: 1_500_000_000)
+                == "3 of 42 items selected (\(size)), \(free) available"
+        )
+        // Only with several selected (a single item's size is in its row).
+        #expect(PaneHeaderFormat.summary(itemCount: 42, selectedCount: 1, selectedSize: 100, availableCapacity: nil) == "42 items")
+    }
+
     @Test func searchSummaryShowsProgressAndLimit() {
         #expect(PaneHeaderFormat.searchSummary("3 items", itemCount: 3, isSearching: true) == "3 items, searching…")
         #expect(PaneHeaderFormat.searchSummary("3 items", itemCount: 3, isSearching: false) == "3 items")

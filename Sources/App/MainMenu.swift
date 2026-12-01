@@ -103,6 +103,7 @@ enum MainMenu {
         toggleSidebar.keyEquivalentModifierMask = [.control, .command]
         viewMenu.addItem(withTitle: "Show Hidden Files", action: #selector(MainWindowController.toggleHiddenFiles(_:)), keyEquivalent: ".")
             .keyEquivalentModifierMask = [.shift, .command]
+        viewMenu.addItem(withTitle: "Calculate All Sizes", action: #selector(MainWindowController.toggleCalculateAllSizes(_:)), keyEquivalent: "")
         viewMenu.addItem(withTitle: "Refresh", action: #selector(MainWindowController.refresh(_:)), keyEquivalent: "r")
         // ⌥⌘2 ("two panes"): ⌥⌘D is the system Dock toggle, ⌘\ / ⌥⌘\ are 1Password globals.
         viewMenu.addItem(withTitle: "Dual Pane", action: #selector(MainWindowController.toggleDualPane(_:)), keyEquivalent: "2")

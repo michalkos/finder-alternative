@@ -312,6 +312,40 @@ struct PaneStateTests {
         pane.expanded[folder]?.map(\.name)
     }
 
+    @Test func selectedFilesSizeAddsUpSelectedFilesOnly() async throws {
+        let x = try dir.file("x.txt", contents: "abc"), y = try dir.file("y.txt", contents: "hello")
+        let pane = PaneState(url: dir.url)
+        await pane.waitForLoads()
+        #expect(pane.selectedFilesSize == nil)
+        pane.selection = [try listed("a", in: pane)]
+        #expect(pane.selectedFilesSize == nil)
+        pane.selection = [try listed("a", in: pane), try listed(x.lastPathComponent, in: pane), try listed(y.lastPathComponent, in: pane)]
+        #expect(pane.selectedFilesSize == 8)
+    }
+
+    @Test func calculatesFolderSizesInTheBackgroundWhenOn() async throws {
+        try dir.file("a/two.txt", contents: "hello")
+        try dir.file("b/sub/deep.txt", contents: "abc")
+        let pane = PaneState(url: dir.url)
+        await pane.waitForLoads()
+        #expect(pane.folderSizes.isEmpty && pane.sizeTask == nil)
+
+        pane.calculatesFolderSizes = true
+        await pane.sizeTask?.value
+        let sizes = Dictionary(uniqueKeysWithValues: pane.folderSizes.map { ($0.key.name, $0.value) })
+        #expect(sizes == ["a": 5, "b": 3, "c": 0])
+
+        // A folder whose contents changed is measured again with the new listing.
+        try dir.file("c/new.txt", contents: "1234")
+        pane.reload()
+        await pane.waitForLoads()
+        await pane.sizeTask?.value
+        #expect(pane.folderSizes[try #require(pane.items.first { $0.name == "c" })] == 4)
+
+        pane.calculatesFolderSizes = false
+        #expect(pane.folderSizes.isEmpty)
+    }
+
     @Test func expandLoadsChildrenLazilySortedAndCollapseDropsThem() async throws {
         try dir.file("a/two.txt")
         let pane = PaneState(url: dir.url)

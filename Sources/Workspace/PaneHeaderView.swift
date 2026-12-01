@@ -3,8 +3,8 @@ import SwiftUI
 
 /// Per-pane header (hosted in `PaneViewController`): folder icon + clickable breadcrumb of the
 /// current folder's ancestors (in a tag view: the tag's name; in search results: the query and its root),
-/// and a summary line "N items, X available" ("M of N items" while filtering, "S of N items selected"
-/// with several selected, "searching…" while a search runs), with the pane's filter field (owned and driven by
+/// and a summary line "N items, X available" ("M of N items" while filtering, "S of N items selected (Y)"
+/// with several selected, Y being the selected files' size, "searching…" while a search runs), with the pane's filter field (owned and driven by
 /// `PaneViewController`) at the trailing edge. In dual layout an accent-colored bar along the top
 /// marks the active pane.
 struct PaneHeaderView: View {
@@ -89,6 +89,7 @@ struct PaneHeaderView: View {
             itemCount: pane.items.count,
             shownCount: pane.filter.isEmpty ? nil : pane.visibleItems.count,
             selectedCount: pane.selection.count,
+            selectedSize: pane.selection.count > 1 ? pane.selectedFilesSize : nil,
             availableCapacity: availableCapacity
         )
         guard case .search = pane.location else { return summary }
@@ -116,12 +117,16 @@ enum PaneHeaderFormat {
 
     /// "1 item" / "12 items, 1.2 TB available" (free space omitted until known); with `shownCount`
     /// (a filter is active) "3 of 12 items"; with more than one selected "2 of 12 items selected"
-    /// (counted against the shown items).
-    static func summary(itemCount: Int, shownCount: Int? = nil, selectedCount: Int = 0, availableCapacity: Int64?) -> String {
+    /// (counted against the shown items), plus the selected files' `selectedSize` when known:
+    /// "2 of 12 items selected (14.2 MB)".
+    static func summary(
+        itemCount: Int, shownCount: Int? = nil, selectedCount: Int = 0, selectedSize: Int64? = nil, availableCapacity: Int64?
+    ) -> String {
         var count = itemCount == 1 ? "1 item" : "\(itemCount.formatted()) items"
         if selectedCount > 1 {
             let total = shownCount ?? itemCount
             count = "\(selectedCount.formatted()) of \(total.formatted()) items selected"
+            if let selectedSize { count += " (\(ByteCountFormatter.string(fromByteCount: selectedSize, countStyle: .file)))" }
         } else if let shownCount {
             count = "\(shownCount.formatted()) of \(count)"
         }

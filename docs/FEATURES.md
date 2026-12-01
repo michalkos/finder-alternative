@@ -14,8 +14,9 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 ## Browsing
 - File list columns: Name, Date Modified, Size and Kind by default; also Date Created, Date Added, Date Last Opened, Version, Tags and Comments. Right-click the column header (or Settings ▸ Columns) to show/hide them; drag headers to reorder and edges to resize. One setting for both panes, remembered across launches. Color tags show as dots at the end of the Name column (as in Finder).
 - List or icon view per pane: View ▸ as List (⌘1) / as Icons (⌘2) or the toolbar's View control; each pane (and tab) keeps its own. Icon view: a grid of 64pt icons with names (up to two lines; a longer rest is middle-truncated on the second); files show Quick Look thumbnails as they scroll into view. It works like the list: same selection, arrows, type-to-select, Space, ⌘↓ / double-click, Return to rename, context menu, drag and drop, hidden items dimmed, sorted by the pane's sort (Sort By). Click an icon or its name to select it, double-click without modifiers to open it, or start a selection rectangle from the space around the items. Folders don't expand there; switching to icons collapses expanded folders.
+- Calculate All Sizes (View menu or Settings ▸ Columns, all panes): folder and package sizes fill the Size column one by one, measured in the background without holding up browsing. A folder whose own entries change is measured again; Refresh (⌘R) measures every folder again. Sorting by Size still orders folders by name.
 - Click a header to sort (folders always first) by Name, any date, Size or Kind; Sort By also in the toolbar (lists the shown columns). Hiding the sort column sorts by Name.
-- Breadcrumb header: click any segment to jump to that folder; hovering a truncated segment expands its full name. Summary line: item count ("N of X items selected" with more than one selected) and free space on the volume.
+- Breadcrumb header: click any segment to jump to that folder; hovering a truncated segment expands its full name. Summary line: item count ("N of X items selected (14.2 MB)" with more than one selected: the selected files' combined size, folders not counted) and free space on the volume.
 - Navigation: double-click or ⌘↓ opens; ⌘↑ enclosing folder; ⌘[ / ⌘] back/forward; Go ▸ Go to Folder… (⇧⌘G, accepts `~`).
 - Opening a symbolic link to a folder navigates to its destination in the pane. Links to files open in their default app, and links to apps launch the app.
 - File ▸ Open With opens selected files or packages in an app you choose. The submenu shows names and icons for apps that can open every selected item, marks a shared default, and offers Other… to pick an app for this use.
@@ -73,7 +74,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 ## Settings (⌘,)
 - General: summon mode, default for showing hidden files, Terminal and editor apps, Install Command-Line Tool….
 - Sidebar: show/hide and reorder the built-in sections.
-- Columns: which file list columns show (both panes).
+- Columns: which file list columns show (both panes); Calculate all sizes.
 - Default Viewer: set Pairpane as the default file viewer for other apps' "Show in Finder" reveals, and restore Finder; also shows (read-only) which app opens folders. Limits in `README.md`.
 
 ## Integration

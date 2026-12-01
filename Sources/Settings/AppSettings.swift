@@ -13,6 +13,7 @@ final class AppSettings {
         static let hiddenSidebarSections = "hiddenSidebarSections"
         static let sidebarSectionOrder = "sidebarSectionOrder"
         static let fileListColumns = "fileListColumns"
+        static let calculatesFolderSizes = "calculateAllSizes"
     }
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -46,6 +47,11 @@ final class AppSettings {
         didSet { defaults.set(try? JSONEncoder().encode(fileListColumns), forKey: Keys.fileListColumns) }
     }
 
+    /// Calculate All Sizes: panes measure their folders in the background for the Size column.
+    var calculatesFolderSizes: Bool {
+        didSet { defaults.set(calculatesFolderSizes, forKey: Keys.calculatesFolderSizes) }
+    }
+
     /// The apps behind Open in Terminal / Editor as `ExternalApp.appURL` resolves them (no editor = none chosen).
     private(set) var appURLs: [ExternalApp: URL] = [:]
 
@@ -61,6 +67,7 @@ final class AppSettings {
         )
         fileListColumns = defaults.data(forKey: Keys.fileListColumns)
             .flatMap { try? JSONDecoder().decode(FileListColumns.self, from: $0) } ?? FileListColumns()
+        calculatesFolderSizes = defaults.bool(forKey: Keys.calculatesFolderSizes)
         refreshAppURLs()
     }
 

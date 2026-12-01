@@ -52,7 +52,8 @@ else holds pane state.
   right pane only hides it. The active pane follows keyboard focus.
 - **`PaneState`** holds one pane: its `location`, back/forward history (with per-entry selection), the
   loaded `items`, `expanded` folder children (list outline), `selection`, `sort`, `showHidden`,
-  `viewMode`, the inline `filter`, and `extras` (costly fields the shown columns need). It owns the
+  `viewMode`, the inline `filter`, `extras` (costly fields the shown columns need), and with Calculate All
+  Sizes on, `folderSizes` (measured one folder at a time after each listing lands, keyed by `FileItem`). It owns the
   loader task, the `DirectoryWatcher`, and for tag locations the `SpotlightQuery`.
 - **`PaneLocation`** is what a pane shows: `.folder`, or a read-only virtual folder (a tag, as a live
   Spotlight query, or a recursive search under a root). `PaneState.currentURL` is nil in virtual

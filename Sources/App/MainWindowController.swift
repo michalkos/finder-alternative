@@ -276,6 +276,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
                 }
             }
         }
+        // Also for tabs added later.
+        Task {
+            for await (calculates, tabs) in Observations({ (settings.calculatesFolderSizes, tabs.tabs) }) {
+                for tab in tabs {
+                    tab.workspace.left.calculatesFolderSizes = calculates
+                    tab.workspace.right.calculatesFolderSizes = calculates
+                }
+            }
+        }
         // Panes load the fields their shown columns need and leave a sort whose column got hidden.
         Task {
             for await columns in Observations({ settings.fileListColumns }) {
@@ -523,6 +532,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     @objc func matchOtherPane(_ sender: Any?) { workspaceState.matchInactivePaneToActive() }
     /// ⇧⌘. / toolbar: shows or hides dotfiles and hidden items in the active pane (saved per pane).
     @objc func toggleHiddenFiles(_ sender: Any?) { workspaceState.activePane.showHidden.toggle() }
+    /// View ▸ Calculate All Sizes: a setting for every pane.
+    @objc func toggleCalculateAllSizes(_ sender: Any?) { AppSettings.shared.calculatesFolderSizes.toggle() }
     /// ⌘F: focuses the active pane's inline filter.
     @objc func focusFilter(_ sender: Any?) { workspace.focusFilter() }
     /// ⌥⌘F: focuses the toolbar's recursive search field (expanding it if the toolbar collapsed it).
@@ -638,7 +649,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     @objc func moveToTrash(_ sender: Any?) { fileOperations.confirmAndTrash(selectedURLs, in: workspaceState) }
     /// ⌥⌘⌫ (⌥ alternate of Move to Trash): permanently deletes the selection after a confirmation.
     @objc func deleteImmediately(_ sender: Any?) { fileOperations.confirmAndDelete(selectedURLs, in: workspaceState) }
-    @objc func refresh(_ sender: Any?) { workspaceState.activePane.reload() }
+    @objc func refresh(_ sender: Any?) { workspaceState.activePane.refresh() }
 
     // MARK: Open in Terminal / Editor
 
@@ -685,6 +696,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         }
         if menuItem.action == #selector(toggleHiddenFiles(_:)) {
             menuItem.state = workspaceState.activePane.showHidden ? .on : .off
+        }
+        if menuItem.action == #selector(toggleCalculateAllSizes(_:)) {
+            menuItem.state = AppSettings.shared.calculatesFolderSizes ? .on : .off
         }
         if menuItem.action == #selector(selectViewMode(_:)) {
             menuItem.state = menuItem.representedObject as? String == workspaceState.activePane.viewMode.rawValue ? .on : .off

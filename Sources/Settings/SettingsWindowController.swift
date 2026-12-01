@@ -173,6 +173,12 @@ struct SettingsView: View {
                 Text("Applies to both panes. Right-click a column header for this list; drag headers to reorder columns and their edges to resize them.")
                     .foregroundStyle(.secondary)
             }
+            Section {
+                Toggle("Calculate all sizes", isOn: $settings.calculatesFolderSizes)
+            } footer: {
+                Text("Shows folder and package sizes in the Size column, measured in the background. Also in the View menu. Refresh measures them again.")
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

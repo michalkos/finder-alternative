@@ -53,6 +53,9 @@ extension PaneSnapshot {
 /// collapses everything. Selection may include items at any depth; a restored one (Back/Forward, relaunch)
 /// selects the top-level folder of items that were inside expanded folders. The icon view (`viewMode`)
 /// is flat: switching to it collapses everything.
+///
+/// With `calculatesFolderSizes` on, the listed folders' sizes (`folderSizes`) are calculated one at a time
+/// off the main actor after each listing lands, without holding up the listing or navigation.
 @Observable @MainActor
 final class PaneState {
     /// A back/forward history entry: a location and the selection it had when the pane left it.
@@ -67,7 +70,9 @@ final class PaneState {
     /// History locations, oldest first (the last one is where Back goes). Saved selections aren't persisted.
     var backStack: [PaneLocation] { back.map(\.location) }
     var forwardStack: [PaneLocation] { forward.map(\.location) }
-    private(set) var items: [FileItem] = []
+    private(set) var items: [FileItem] = [] {
+        didSet { calculateFolderSizes() }
+    }
     /// How the last reload of the shown folder (live or not) changed `items` (`from` → `to`, as `items` held
     /// them), so the list can patch its rows instead of reloading them all (the icon grid reloads:
     /// `NSCollectionView`'s batch updates cost more). It can be stale: a view checks it describes its own change
@@ -115,10 +120,43 @@ final class PaneState {
 
     /// Expanded folders (listed URLs, at any depth) → their children, sorted like `items`; empty until
     /// loaded. A folder is only ever expanded while its parent is (collapsing one collapses its subfolders).
-    private(set) var expanded: [URL: [FileItem]] = [:]
+    private(set) var expanded: [URL: [FileItem]] = [:] {
+        didSet { calculateFolderSizes() }
+    }
 
     /// `items` and every expanded folder's children, in the list's row order.
     var allItems: [FileItem] { Self.flattened(items, expanded: expanded) }
+
+    /// Combined logical size of the selected files (folders and packages don't count); nil when none is selected.
+    var selectedFilesSize: Int64? {
+        guard !selection.isEmpty else { return nil }
+        let matcher = FileItemMatcher(selection)
+        return allItems.lazy.filter(matcher.contains).compactMap(\.size).reduce(nil) { ($0 ?? 0) + Int64($1) }
+    }
+
+    /// Calculate All Sizes (a setting): fills `folderSizes` for the listed folders and packages.
+    var calculatesFolderSizes = false {
+        didSet {
+            guard calculatesFolderSizes != oldValue else { return }
+            if calculatesFolderSizes {
+                calculateFolderSizes()
+            } else {
+                stopCalculatingFolderSizes()
+                folderSizes = [:]
+            }
+        }
+    }
+    /// Logical size of everything inside each listed folder (expanded folders' children included) calculated
+    /// so far. Keyed by the listed item, so a folder whose entry changed (its direct contents did) is
+    /// calculated again; changes deeper inside show after `refresh()`.
+    private(set) var folderSizes: [FileItem: Int64] = [:]
+    /// Calculates the queued folders one by one (in parallel they'd compete for the disk), then ends.
+    /// Exposed so tests can await it.
+    @ObservationIgnored private(set) var sizeTask: Task<Void, Never>?
+    /// Listed folders without a size, as a stack (the first row last), and the one being measured.
+    @ObservationIgnored private var unsizedFolders: [FileItem] = []
+    @ObservationIgnored private var measuredFolder: FileItem?
+    @ObservationIgnored private var listedFolders: Set<FileItem> = []
 
     /// The in-flight (or last finished) load. Exposed so tests and callers can await it.
     @ObservationIgnored private(set) var loadTask: Task<Void, Never>?
@@ -268,11 +306,20 @@ final class PaneState {
         }
     }
 
+    /// ⌘R: re-lists like `reload`, and calculates folder sizes anew.
+    func refresh() {
+        stopCalculatingFolderSizes()
+        folderSizes = [:]
+        calculateFolderSizes()
+        reload()
+    }
+
     /// A background tab keeps its model and listing, but stops live I/O until it is selected again.
     func setBrowsing(_ enabled: Bool) {
         guard isBrowsing != enabled else { return }
         isBrowsing = enabled
         if enabled {
+            calculateFolderSizes()
             watchCurrentFolder()
             for folder in expanded.keys { watcher?.watch(folder) }
             reload(walkUpIfMissing: true)
@@ -289,6 +336,7 @@ final class PaneState {
             watcher = nil
             tagQuery = nil
             isSearching = false
+            stopCalculatingFolderSizes()
         }
     }
 
@@ -509,6 +557,39 @@ final class PaneState {
         for item in old where expanded[item.url] != nil && !listed.contains(item.url) { collapse(item.url) }
     }
 
+    // MARK: Folder sizes
+
+    /// Queues the listed folders without a size (in row order) and starts measuring them unless that's
+    /// running; drops the sizes of folders no longer listed.
+    private func calculateFolderSizes() {
+        guard calculatesFolderSizes, isBrowsing else { return }
+        let folders = allItems.filter(\.isDirectory)
+        listedFolders = Set(folders)
+        if folderSizes.keys.contains(where: { !listedFolders.contains($0) }) {
+            folderSizes = folderSizes.filter { listedFolders.contains($0.key) }
+        }
+        unsizedFolders = folders.reversed().filter { folderSizes[$0] == nil && $0 != measuredFolder }
+        guard sizeTask == nil, !unsizedFolders.isEmpty else { return }
+        sizeTask = Task { [weak self] in
+            while let folder = self?.unsizedFolders.popLast() {
+                self?.measuredFolder = folder
+                let size = try? await FileInfo.folderSize(of: folder.url)
+                guard let self, !Task.isCancelled else { return } // stopped: a newer task may be running
+                measuredFolder = nil
+                if let size, listedFolders.contains(folder) { folderSizes[folder] = size.bytes }
+            }
+            self?.sizeTask = nil
+        }
+    }
+
+    /// Cancels the measuring and empties the queue; sizes calculated so far stay.
+    private func stopCalculatingFolderSizes() {
+        sizeTask?.cancel()
+        sizeTask = nil
+        unsizedFolders = []
+        measuredFolder = nil
+    }
+
     private func collapseAll() {
         for load in childLoads.values { load.cancel() }
         childLoads = [:]
@@ -531,6 +612,7 @@ final class PaneState {
         tagQuery = nil
         isSearching = false
         collapseAll()
+        stopCalculatingFolderSizes() // after collapsing, which queues the old listing's folders
         watchCurrentFolder()
         reload()
     }
