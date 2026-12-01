@@ -1,12 +1,12 @@
 name: Feature request
-description: Suggest something FinderAlt should do.
+description: Suggest something Pairpane should do.
 labels: [enhancement]
 body:
   - type: textarea
     id: problem
     attributes:
       label: What you're trying to do
-      description: The task or workflow, and where FinderAlt (or Finder) gets in the way today.
+      description: The task or workflow, and where Pairpane (or Finder) gets in the way today.
     validations:
       required: true
   - type: textarea

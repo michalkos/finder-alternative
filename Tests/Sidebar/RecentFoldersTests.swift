@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct RecentFoldersTests {
     private func folder(_ path: String) -> URL { URL(filePath: path, directoryHint: .isDirectory) }

@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct OpenRequestTests {
     let kinds: [String: OpenRequest.ItemKind] = [

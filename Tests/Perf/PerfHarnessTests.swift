@@ -1,10 +1,10 @@
 import AppKit
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
-private let perfFolder = ProcessInfo.processInfo.environment["FINDERALT_PERF_DIR"].map { URL(filePath: $0, directoryHint: .isDirectory) }
+private let perfFolder = ProcessInfo.processInfo.environment["PAIRPANE_PERF_DIR"].map { URL(filePath: $0, directoryHint: .isDirectory) }
 
-/// Opt-in timing harness for big folders (T5.1), skipped unless `FINDERALT_PERF_DIR` names a folder made by
+/// Opt-in timing harness for big folders (T5.1), skipped unless `PAIRPANE_PERF_DIR` names a folder made by
 /// `scripts/make-stress-dir.sh`. Run it with `scripts/perf-harness.sh`; it prints `PERF` lines and asserts nothing.
 @MainActor
 @Suite(.enabled(if: perfFolder != nil), .serialized)

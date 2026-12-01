@@ -6,7 +6,7 @@ final class TempDirectory {
 
     init() throws {
         url = FileManager.default.temporaryDirectory
-            .appending(path: "FinderAltTests-\(UUID().uuidString)", directoryHint: .isDirectory)
+            .appending(path: "PairpaneTests-\(UUID().uuidString)", directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
     }
 

@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import UniformTypeIdentifiers
 
-/// Settings ▸ Default Viewer: routes other apps' "Show in Finder" to FinderAlt, or back to Finder,
+/// Settings ▸ Default Viewer: routes other apps' "Show in Finder" to Pairpane, or back to Finder,
 /// via `NSFileViewer` in the global defaults domain (`defaults write -g NSFileViewer <bundle id>`):
 /// the app that `NSWorkspace.activateFileViewerSelecting` / `selectFile(_:inFileViewerRootedAtPath:)`
 /// reveal in. Apps read it themselves, so already running ones may need a relaunch (or a logout).
@@ -20,7 +20,7 @@ final class DefaultFileViewer {
     private(set) var revealAppName = "Finder"
     private(set) var folderAppName = "Finder"
 
-    /// "Show in Finder" reveals in FinderAlt.
+    /// "Show in Finder" reveals in Pairpane.
     var revealsHere: Bool { fileViewerID == ownBundleID }
 
     /// Preferences domain holding `NSFileViewer`: the global domain; tests pass a scratch one.
@@ -45,9 +45,9 @@ final class DefaultFileViewer {
 
     private static func name(of app: URL) -> String { app.deletingPathExtension().lastPathComponent }
 
-    /// Makes FinderAlt (true) the app that reveals files, or removes `NSFileViewer` (back to Finder).
-    func makeDefault(_ finderAlt: Bool) {
-        let value = finderAlt ? ownBundleID as CFString : nil
+    /// Makes Pairpane (true) the app that reveals files, or removes `NSFileViewer` (back to Finder).
+    func makeDefault(_ ownViewer: Bool) {
+        let value = ownViewer ? ownBundleID as CFString : nil
         CFPreferencesSetValue(Self.fileViewerKey as CFString, value, domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         CFPreferencesSynchronize(domain, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
         refresh()

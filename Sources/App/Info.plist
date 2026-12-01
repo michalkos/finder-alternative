@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>FinderAlt</string>
+	<string>Pairpane</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -46,7 +46,7 @@
 	<key>SUEnableAutomaticChecks</key>
 	<true/>
 	<key>SUFeedURL</key>
-	<string>https://github.com/michalkos/finder-alternative/releases/latest/download/appcast.xml</string>
+	<string>https://github.com/michalkos/pairpane/releases/latest/download/appcast.xml</string>
 	<key>SUPublicEDKey</key>
 	<string>DCBXFAmQit4va0aoCpv032cmB2I8M/7c4ziuPRnqEZk=</string>
 </dict>

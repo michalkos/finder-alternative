@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct SessionRestoreTests {
     let home = URL(filePath: "/Users/me", directoryHint: .isDirectory)

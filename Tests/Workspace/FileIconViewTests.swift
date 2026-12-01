@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct FileIconViewTests {
     private static func item(_ name: String, size: Int? = 10, date: TimeInterval = 0, in folder: String = "/x") -> FileItem {

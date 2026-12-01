@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/michalkos/finder-alternative/discussions
+    url: https://github.com/michalkos/pairpane/discussions
     about: Ask how something works or float an idea before filing an issue.
   - name: Security vulnerability
-    url: https://github.com/michalkos/finder-alternative/security/advisories/new
+    url: https://github.com/michalkos/pairpane/security/advisories/new
     about: Report security problems privately, not as an issue.

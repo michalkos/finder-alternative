@@ -1,15 +1,15 @@
-# FinderAlt — agent notes
+# Pairpane — agent notes
 
 Native macOS dual-pane file manager (Finder alternative). What the app does today: `docs/FEATURES.md`. Architecture: `docs/ARCHITECTURE.md`. Planned work and ideas live in GitHub Issues.
 
 ## Build & test
 ```sh
 xcodegen generate   # required after adding/removing files or editing project.yml
-xcodebuild -scheme FinderAlt -destination 'platform=macOS' -derivedDataPath build build
-xcodebuild -scheme FinderAlt -destination 'platform=macOS' -derivedDataPath build test
-open build/Build/Products/Debug/FinderAlt.app
+xcodebuild -scheme Pairpane -destination 'platform=macOS' -derivedDataPath build build
+xcodebuild -scheme Pairpane -destination 'platform=macOS' -derivedDataPath build test
+open build/Build/Products/Debug/Pairpane.app
 ```
-- `FinderAlt.xcodeproj` is generated and gitignored — never edit it; change `project.yml`.
+- `Pairpane.xcodeproj` is generated and gitignored — never edit it; change `project.yml`.
 - `Sources/App/Info.plist` is generated from `project.yml` `info.properties`.
 - SourceKit errors in the editor ("cannot find X in scope") are often noise without a build index; trust `xcodebuild`.
 
@@ -23,7 +23,7 @@ open build/Build/Products/Debug/FinderAlt.app
 - Swift 6, strict concurrency, macOS 26+ only (no availability checks). Non-sandboxed, Hardened Runtime, ad-hoc signed locally.
 - AppKit for window, split views, file list and sidebar (`NSOutlineView`). SwiftUI via `NSHostingView` only for settings, breadcrumbs, popovers, status lines.
 - `@Observable @MainActor` models; filesystem work off the main actor.
-- Tests: Swift Testing (`import Testing`, `@Test`, `#expect`), `@testable import FinderAlt`; temp-folder fixtures via `Tests/TempDirectory.swift`.
+- Tests: Swift Testing (`import Testing`, `@Test`, `#expect`), `@testable import Pairpane`; temp-folder fixtures via `Tests/TempDirectory.swift`.
 - No third-party dependencies except Sparkle (auto-updates).
 
 ## Layout

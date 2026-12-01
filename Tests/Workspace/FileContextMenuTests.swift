@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct FileContextMenuTests {
     private static func item(_ name: String, folder: Bool = false, package: Bool = false) -> FileItem {

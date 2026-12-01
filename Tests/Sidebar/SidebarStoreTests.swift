@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct SidebarFavoritesTests {
     private let home = URL(filePath: "/Users/test", directoryHint: .isDirectory)

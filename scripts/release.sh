@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds a FinderAlt release: archive → sign → notarize → staple → zip + dmg.
+# Builds a Pairpane release: archive → sign → notarize → staple → zip + dmg.
 # Called by .github/workflows/release.yml; also runs locally. See docs/RELEASING.md.
 #
 # Usage:
@@ -14,14 +14,14 @@
 #     ASC_API_KEY_PATH + ASC_API_KEY_ID + ASC_API_ISSUER_ID   App Store Connect API key (.p8)
 #   BUILD_NUMBER          optional CFBundleVersion, default: commit count of HEAD
 #
-# Outputs in build-release/dist/: FinderAlt-<version>.zip, FinderAlt-<version>.dmg, SHA256SUMS.txt
+# Outputs in build-release/dist/: Pairpane-<version>.zip, Pairpane-<version>.dmg, SHA256SUMS.txt
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ROOT=$PWD
 OUT="$ROOT/build-release"
 DIST="$OUT/dist"
-APP_NAME=FinderAlt
+APP_NAME=Pairpane
 
 dry_run=false
 version=""
@@ -62,7 +62,7 @@ fi
 
 step() { printf '\n==> %s\n' "$*"; }
 
-step "FinderAlt $version ($build_number), $($dry_run && echo 'dry run: ad-hoc, not notarized' || echo "signed: $identity")"
+step "Pairpane $version ($build_number), $($dry_run && echo 'dry run: ad-hoc, not notarized' || echo "signed: $identity")"
 rm -rf "$OUT/$APP_NAME.xcarchive" "$DIST"
 mkdir -p "$DIST"
 

@@ -1,5 +1,5 @@
 name: Bug report
-description: Something in FinderAlt doesn't work as it should.
+description: Something in Pairpane doesn't work as it should.
 labels: [bug]
 body:
   - type: textarea
@@ -21,8 +21,8 @@ body:
   - type: input
     id: app-version
     attributes:
-      label: FinderAlt version
-      description: FinderAlt → About FinderAlt.
+      label: Pairpane version
+      description: Pairpane → About Pairpane.
     validations:
       required: true
   - type: input

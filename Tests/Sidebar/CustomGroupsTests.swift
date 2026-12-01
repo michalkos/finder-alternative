@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct CustomGroupsTests {
     private func folder(_ path: String) -> URL { URL(filePath: path, directoryHint: .isDirectory) }

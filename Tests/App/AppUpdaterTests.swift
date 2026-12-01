@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct AppUpdaterTests {
     @Test func acceptsOnlyBase64Ed25519PublicKeys() {

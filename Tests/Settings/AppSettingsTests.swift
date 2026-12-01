@@ -1,11 +1,11 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 @MainActor
 struct AppSettingsTests {
     private static func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
-        let suite = "FinderAltTests-\(UUID().uuidString)"
+        let suite = "PairpaneTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         try body(defaults)

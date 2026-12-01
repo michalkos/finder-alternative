@@ -1,6 +1,6 @@
 import Foundation
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 struct ExternalAppTests {
     private static func item(_ path: String, folder: Bool, package: Bool = false) -> FileItem {
@@ -11,7 +11,7 @@ struct ExternalAppTests {
     }
 
     private static func withDefaults(_ body: (UserDefaults) throws -> Void) throws {
-        let suite = "FinderAltTests-\(UUID().uuidString)"
+        let suite = "PairpaneTests-\(UUID().uuidString)"
         let defaults = try #require(UserDefaults(suiteName: suite))
         defer { defaults.removePersistentDomain(forName: suite) }
         try body(defaults)

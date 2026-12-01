@@ -1,6 +1,6 @@
 import AppKit
 import Testing
-@testable import FinderAlt
+@testable import Pairpane
 
 @MainActor
 struct OpenWithMenuTests {

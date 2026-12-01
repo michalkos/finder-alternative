@@ -1,8 +1,8 @@
-# FinderAlt
+# Pairpane
 
 A fast, native, dual-pane file manager for macOS, built as a daily replacement for Finder.
 
-FinderAlt keeps the parts of Finder that feel like the Mac (Quick Look, tags, native icons, drag and drop with any app) and fixes the parts that get in the way:
+Pairpane keeps the parts of Finder that feel like the Mac (Quick Look, tags, native icons, drag and drop with any app) and fixes the parts that get in the way:
 
 - **One window, always.** No duplicate windows across Spaces. A Dock click, ⌘Tab, Spotlight, or "Show in Finder" from another app reuses the same window, either pulling it to your current Space or switching to its Space.
 - **Single or dual pane, in one window.** Toggle a second pane with ⌥⌘2. Collapsing it keeps its folder and history. Copy or move to the other pane with F5 / F6.
@@ -24,15 +24,15 @@ Screenshots are coming. Planned: dual pane in list view, icon view with thumbnai
 | Finding things | Inline name filter (⌘F, `/regex/` supported) and recursive search (⌥⌘F) that streams results with a path column. |
 | File operations | Copy, move, paste, rename, new folder or file, trash, delete, and compress (optionally with a password). Conflict and progress sheets. Undo and redo for all of these except Delete Immediately. |
 | Info | Get Info windows with editable permissions, owner, tags, and comments, plus Spotlight metadata. |
-| Integration | Can be set as the default file viewer, so "Show in Finder" in other apps goes to FinderAlt. Includes Open With, Open in Terminal or Editor, Share, and the `fa` command-line tool. |
+| Integration | Can be set as the default file viewer, so "Show in Finder" in other apps goes to Pairpane. Includes Open With, Open in Terminal or Editor, Share, and the `pairpane` command-line tool. |
 
 The full, current list, with every shortcut and menu entry, is in [`docs/FEATURES.md`](docs/FEATURES.md).
 
 ## Install
 
-FinderAlt runs on macOS 26 or later.
+Pairpane runs on macOS 26 or later.
 
-- **From source (the only option today).** Follow [Build and run](#build-and-run) below, then copy `build/Build/Products/Debug/FinderAlt.app` to `/Applications` if you like.
+- **From source (the only option today).** Follow [Build and run](#build-and-run) below, then copy `build/Build/Products/Debug/Pairpane.app` to `/Applications` if you like.
 - **Signed releases (later).** The release pipeline builds a Developer ID signed, notarized zip and dmg and attaches them to a GitHub Release for each version tag (see [`docs/RELEASING.md`](docs/RELEASING.md)). None has been published yet.
 
 Signed releases will update themselves through Sparkle. There is no Homebrew Cask yet.
@@ -46,38 +46,38 @@ Signed releases will update themselves through Sparkle. There is no Homebrew Cas
 ## Build and run
 
 ```sh
-xcodegen generate   # creates FinderAlt.xcodeproj from project.yml (gitignored, never edit it)
-xcodebuild -scheme FinderAlt -destination 'platform=macOS' -derivedDataPath build build
-xcodebuild -scheme FinderAlt -destination 'platform=macOS' -derivedDataPath build test
-open build/Build/Products/Debug/FinderAlt.app
+xcodegen generate   # creates Pairpane.xcodeproj from project.yml (gitignored, never edit it)
+xcodebuild -scheme Pairpane -destination 'platform=macOS' -derivedDataPath build build
+xcodebuild -scheme Pairpane -destination 'platform=macOS' -derivedDataPath build test
+open build/Build/Products/Debug/Pairpane.app
 ```
 
-Run `xcodegen generate` again after you add or remove source files or edit `project.yml`. You can also run `open FinderAlt.xcodeproj` and work in Xcode.
+Run `xcodegen generate` again after you add or remove source files or edit `project.yml`. You can also run `open Pairpane.xcodeproj` and work in Xcode.
 
-Local builds are ad-hoc signed and not sandboxed, so FinderAlt can see everything your user account can. For protected locations, grant Full Disk Access in System Settings ▸ Privacy & Security.
+Local builds are ad-hoc signed and not sandboxed, so Pairpane can see everything your user account can. For protected locations, grant Full Disk Access in System Settings ▸ Privacy & Security.
 
 ## Command-line tool
 
-Install `fa` from the app menu (**Install Command-Line Tool…**) or from Settings ▸ General. It is a symlink in `/usr/local/bin` if that is writable, otherwise in `~/.local/bin`.
+Install `pairpane` from the app menu (**Install Command-Line Tool…**) or from Settings ▸ General. It is a symlink in `/usr/local/bin` if that is writable, otherwise in `~/.local/bin`.
 
 ```sh
-fa                 # open the current folder in a new tab
-fa ~/Developer     # open a folder
-fa notes.md        # reveal a file (opens its folder and selects it)
+pairpane             # open the current folder in a new tab
+pairpane ~/Developer # open a folder
+pairpane notes.md    # reveal a file (opens its folder and selects it)
 ```
 
-You can also use `open -a FinderAlt <path>`.
+You can also use `open -a Pairpane <path>`.
 
-## Making FinderAlt the default file viewer
+## Making Pairpane the default file viewer
 
-Settings ▸ Default Viewer ▸ **Set FinderAlt as Default** sets `NSFileViewer` in the global defaults (`defaults write -g NSFileViewer com.finderalt.FinderAlt`), which sends "Show in Finder" and reveal requests from apps that use `NSWorkspace` to FinderAlt. **Restore Finder** removes it. Each app reads this setting itself, so apps that are already running may keep using Finder until you quit and reopen them (or log out and back in). Apps that script Finder directly (AppleScript `tell application "Finder"`) still use Finder.
+Settings ▸ Default Viewer ▸ **Set Pairpane as Default** sets `NSFileViewer` in the global defaults (`defaults write -g NSFileViewer app.pairpane.Pairpane`), which sends "Show in Finder" and reveal requests from apps that use `NSWorkspace` to Pairpane. **Restore Finder** removes it. Each app reads this setting itself, so apps that are already running may keep using Finder until you quit and reopen them (or log out and back in). Apps that script Finder directly (AppleScript `tell application "Finder"`) still use Finder.
 
 Some things can't be changed:
 
 - Which app opens folders (`open ~/Downloads`, folders opened from other apps, Dock stacks). macOS treats folders (`public.folder`) as a protected type and rejects requests from apps to change their default handler, so these keep opening in Finder. The Settings pane only shows the current handler.
 - Finder's own windows, the Desktop, and Open/Save dialogs always belong to Finder.
 
-Restore Finder before you delete FinderAlt. To undo it by hand, run `defaults delete -g NSFileViewer`.
+Restore Finder before you delete Pairpane. To undo it by hand, run `defaults delete -g NSFileViewer`.
 
 ## How it's built
 
@@ -85,7 +85,7 @@ Swift 6 with strict concurrency. The only third-party dependency is Sparkle, for
 
 ```
 Sources/
-  App/         entry point, AppDelegate, menus, toolbar, window summoning, `fa`
+  App/         entry point, AppDelegate, menus, toolbar, window summoning, `pairpane`
   Workspace/   tabs, panes, file list and icon views, file operation UI
   Sidebar/     devices, recents, tags, favorites, custom groups
   FileEngine/  directory loading, operation queue, FSEvents watching, Spotlight
@@ -115,4 +115,4 @@ See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the build and test workflow, code c
 
 Copyright (C) 2026 Michal Kos
 
-FinderAlt is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [`LICENSE`](LICENSE) for the full text (GPL-3.0-or-later).
+Pairpane is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See [`LICENSE`](LICENSE) for the full text (GPL-3.0-or-later).

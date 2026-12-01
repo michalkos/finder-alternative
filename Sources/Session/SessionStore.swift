@@ -23,7 +23,7 @@ final class SessionStore {
 
     nonisolated static var defaultDirectory: URL {
         URL.applicationSupportDirectory.appending(
-            path: Bundle.main.bundleIdentifier ?? "com.finderalt.FinderAlt", directoryHint: .isDirectory
+            path: Bundle.main.bundleIdentifier ?? "app.pairpane.Pairpane", directoryHint: .isDirectory
         )
     }
 
@@ -84,5 +84,5 @@ final class SessionStore {
 
     private struct VersionProbe: Decodable { var version: Int }
 
-    private static let log = Logger(subsystem: "com.finderalt.FinderAlt", category: "Session")
+    private static let log = Logger(subsystem: "app.pairpane.Pairpane", category: "Session")
 }
