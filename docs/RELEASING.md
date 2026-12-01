@@ -182,10 +182,11 @@ Set `SIGNING_IDENTITY` if more than one "Developer ID Application" identity is i
 
 ## Runner and toolchain
 
-Both workflows run on `macos-26` (Apple silicon) and pin
-`DEVELOPER_DIR=/Applications/Xcode_26.6.app`. When the runner image ships a newer Xcode, update
-the path in both workflow files. The installed versions are listed in the
-[runner image README](https://github.com/actions/runner-images/blob/main/images/macos/macos-26-arm64-Readme.md).
+Both workflows run on `xcode-27` (macOS 27, Apple silicon) and pin
+`DEVELOPER_DIR=/Applications/Xcode_27.2.app`. The `macos-26` runners were often unavailable for
+capacity reasons (jobs were cancelled before a runner picked them up). When the runner image ships
+a newer Xcode, update the path in both workflow files. The installed versions are listed in the
+[runner image README](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md).
 XcodeGen comes from Homebrew, with auto-update turned off to save time. CI caches
 `build/SourcePackages` (Sparkle's binary package). The key is the hash of `project.yml`, which pins
 Sparkle's exact version; `Package.resolved` is generated and not tracked. The release workflow
