@@ -7,7 +7,7 @@ Pairpane keeps the parts of Finder that feel like the Mac (Quick Look, tags, nat
 - **One window, always.** No duplicate windows across Spaces. A Dock click, ⌘Tab, Spotlight, or "Show in Finder" from another app reuses the same window, either pulling it to your current Space or switching to its Space.
 - **Single or dual pane, in one window.** Toggle a second pane with ⌥⌘2. Collapsing it keeps its folder and history. Copy or move to the other pane with F5 / F6.
 - **It remembers everything.** Quit and relaunch to get back your tabs, layouts, folders, history, sort, view mode, selection, and sidebar. Folders that went missing fall back to their nearest existing parent.
-- **A sidebar you can organize.** Devices with live free space, Recent Folders, Finder tags as live virtual folders, Favorites, and your own groups of pinned folders with custom names and SF Symbol icons.
+- **A sidebar you can organize.** Devices with live free space and eject buttons, Recent Folders, Finder tags as live virtual folders, Favorites, and your own groups of pinned folders with custom names and SF Symbol icons.
 
 ## Screenshots
 
@@ -19,10 +19,11 @@ Screenshots are coming. Planned: dual pane in list view, icon view with thumbnai
 
 | Area | What you get |
 |---|---|
-| Browsing | List view with expandable folders and configurable columns, or an icon grid with thumbnails, set per pane. Breadcrumb path bar, type-to-select, Quick Look, and live updates when files change on disk. |
+| Browsing | List view with expandable folders and configurable columns, or an icon grid with thumbnails, set per pane. Breadcrumb path bar, type-to-select, Quick Look, folder sizes on demand, and live updates when files change on disk. |
 | Workspace | Tabs (⌘T), each with its own single or dual layout. The active pane follows keyboard focus (Tab switches). Customizable toolbar. |
 | Finding things | Inline name filter (⌘F, `/regex/` supported) and recursive search (⌥⌘F) that streams results with a path column. |
-| File operations | Copy, move, paste, rename, new folder or file, trash, delete, and compress (optionally with a password). Conflict and progress sheets. Undo and redo for all of these except Delete Immediately. |
+| File operations | Copy, move, paste, rename, new folder or file, trash, delete, and compress (optionally with a password). Same-volume APFS copies are instant clones. Conflict and progress sheets. Undo and redo for all of these except Delete Immediately. |
+| Trash and volumes | Browse the Trash, Put Back, and Empty Trash. Connect to Server (⌘K) for SMB, NFS, AFP and WebDAV shares. Eject drives and shares (⌘E). |
 | Info | Get Info windows with editable permissions, owner, tags, and comments, plus Spotlight metadata. |
 | Integration | Can be set as the default file viewer, so "Show in Finder" in other apps goes to Pairpane. Includes Open With, Open in Terminal or Editor, Share, and the `pairpane` command-line tool. |
 
@@ -32,15 +33,15 @@ The full, current list, with every shortcut and menu entry, is in [`docs/FEATURE
 
 Pairpane runs on macOS 26 or later.
 
-- **From source (the only option today).** Follow [Build and run](#build-and-run) below, then copy `build/Build/Products/Debug/Pairpane.app` to `/Applications` if you like.
-- **Signed releases (later).** The release pipeline builds a Developer ID signed, notarized zip and dmg and attaches them to a GitHub Release for each version tag (see [`docs/RELEASING.md`](docs/RELEASING.md)). None has been published yet.
+- **Download (recommended).** Get the Developer ID signed, notarized dmg or zip from the latest [GitHub Release](https://github.com/michalkos/pairpane/releases/latest) and drag Pairpane to `/Applications`. Release builds update themselves through Sparkle (App menu ▸ Check for Updates…, plus daily background checks).
+- **From source.** Follow [Build and run](#build-and-run) below, then copy `build/Build/Products/Debug/Pairpane.app` to `/Applications` if you like.
 
-Signed releases will update themselves through Sparkle. There is no Homebrew Cask yet.
+There is no Homebrew Cask yet.
 
 ## Requirements (to build)
 
 - macOS 26 or later
-- Xcode 26 or later
+- Xcode 26 or later (CI pins Xcode 27.2)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
 
 ## Build and run
@@ -54,7 +55,7 @@ open build/Build/Products/Debug/Pairpane.app
 
 Run `xcodegen generate` again after you add or remove source files or edit `project.yml`. You can also run `open Pairpane.xcodeproj` and work in Xcode.
 
-Local builds are ad-hoc signed and not sandboxed, so Pairpane can see everything your user account can. For protected locations, grant Full Disk Access in System Settings ▸ Privacy & Security.
+Local builds are ad-hoc signed. Pairpane isn't sandboxed (release builds included), so it can see everything your user account can. For protected locations, and to browse the Trash, grant Full Disk Access in System Settings ▸ Privacy & Security.
 
 ## Command-line tool
 
@@ -88,7 +89,7 @@ Sources/
   App/         entry point, AppDelegate, menus, toolbar, window summoning, `pairpane`
   Workspace/   tabs, panes, file list and icon views, file operation UI
   Sidebar/     devices, recents, tags, favorites, custom groups
-  FileEngine/  directory loading, operation queue, FSEvents watching, Spotlight
+  FileEngine/  directory loading, operation queue, FSEvents watching, Spotlight, Trash, server mounts
   Session/     versioned session snapshot, save and restore
   Settings/    settings window and preferences
   Shared/      small helpers used by several modules
