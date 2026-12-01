@@ -230,6 +230,10 @@ final class PaneState {
     /// The folder shown; nil in a virtual folder (tag, search results), which nothing can be created, pasted or dropped into.
     var currentURL: URL? { location.folderURL }
 
+    /// Showing a Trash folder: nothing is created or pasted there, drops move items to the Trash, and
+    /// Move to Trash becomes Put Back.
+    var isTrash: Bool { currentURL.map { Trash.isTrash($0) } ?? false }
+
     var canGoBack: Bool { !back.isEmpty }
     var canGoForward: Bool { !forward.isEmpty }
     var canGoUp: Bool { currentURL.map { $0.path != "/" } ?? false }

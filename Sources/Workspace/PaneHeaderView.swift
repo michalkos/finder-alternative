@@ -2,7 +2,8 @@ import AppKit
 import SwiftUI
 
 /// Per-pane header (hosted in `PaneViewController`): folder icon + clickable breadcrumb of the
-/// current folder's ancestors (in a tag view: the tag's name; in search results: the query and its root),
+/// current folder's ancestors (in a tag view: the tag's name; in search results: the query and its root;
+/// in the Trash: "Trash", with a link to the Full Disk Access settings when it can't be read),
 /// and a summary line "N items, X available" ("M of N items" while filtering, "S of N items selected (Y)"
 /// with several selected, Y being the selected files' size, "searching…" while a search runs), with the pane's filter field (owned and driven by
 /// `PaneViewController`) at the trailing edge. In dual layout an accent-colored bar along the top
@@ -23,6 +24,9 @@ struct PaneHeaderView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 4) {
                     switch pane.location {
+                    case .folder where pane.isTrash:
+                        Image(systemName: "trash").frame(width: 16, height: 16)
+                        Text("Trash").fontWeight(.semibold)
                     case .folder(let folder): breadcrumb(folder)
                     case .tag(let name):
                         Image(systemName: "tag").frame(width: 16, height: 16)
@@ -33,9 +37,14 @@ struct PaneHeaderView: View {
                             .fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
                     }
                 }
-                Text(summary)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(summary).foregroundStyle(.secondary)
+                    if pane.isTrash, pane.loadError == .permissionDenied {
+                        Button("Open Privacy Settings…") { NSWorkspace.shared.open(Trash.fullDiskAccessSettings) }
+                            .buttonStyle(.link)
+                    }
+                }
+                .font(.caption)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             // Shares narrow panes with the breadcrumbs; at most 160pt.
@@ -84,7 +93,7 @@ struct PaneHeaderView: View {
     }
 
     private var summary: String {
-        if let error = pane.loadError { return PaneHeaderFormat.message(for: error) }
+        if let error = pane.loadError { return PaneHeaderFormat.message(for: error, inTrash: pane.isTrash) }
         let summary = PaneHeaderFormat.summary(
             itemCount: pane.items.count,
             shownCount: pane.filter.isEmpty ? nil : pane.visibleItems.count,
@@ -141,8 +150,11 @@ enum PaneHeaderFormat {
         return itemCount >= PaneState.searchResultLimit ? "\(summary) (limit reached)" : summary
     }
 
-    static func message(for error: DirectoryLoadError) -> String {
+    /// The summary line of a pane whose folder can't be listed. `inTrash`: macOS lets only apps with Full Disk
+    /// Access read the Trash.
+    static func message(for error: DirectoryLoadError, inTrash: Bool = false) -> String {
         switch error {
+        case .permissionDenied where inTrash: "Pairpane needs Full Disk Access to show the Trash"
         case .notFound: "Folder not found"
         case .permissionDenied: "You don't have permission to view this folder"
         case .notADirectory: "Not a folder"

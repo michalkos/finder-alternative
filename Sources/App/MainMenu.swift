@@ -15,6 +15,10 @@ enum MainMenu {
         appMenu.addItem(withTitle: "Settings…", action: #selector(AppDelegate.showSettings(_:)), keyEquivalent: ",")
         appMenu.addItem(withTitle: "Install Command-Line Tool…", action: #selector(AppDelegate.installCommandLineTool(_:)), keyEquivalent: "")
         appMenu.addItem(.separator())
+        // Where Finder has it; handled by `MainWindowController` (through the responder chain).
+        appMenu.addItem(withTitle: "Empty Trash…", action: #selector(MainWindowController.emptyTrash(_:)), keyEquivalent: "\u{8}")
+            .keyEquivalentModifierMask = [.shift, .command]
+        appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Hide Pairpane", action: #selector(NSApplication.hide(_:)), keyEquivalent: "h")
         appMenu.addItem(.separator())
         appMenu.addItem(withTitle: "Quit Pairpane", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
@@ -53,6 +57,7 @@ enum MainMenu {
         fileMenu.addItem(withTitle: "Move to Other Pane", action: #selector(MainWindowController.moveToOtherPane(_:)), keyEquivalent: function(NSF6FunctionKey))
             .keyEquivalentModifierMask = []
         fileMenu.addItem(.separator())
+        // Titled Put Back while the active pane shows the Trash (set during validation).
         fileMenu.addItem(withTitle: "Move to Trash", action: #selector(MainWindowController.moveToTrash(_:)), keyEquivalent: "\u{8}")
         let delete = fileMenu.addItem(withTitle: "Delete Immediately…", action: #selector(MainWindowController.deleteImmediately(_:)), keyEquivalent: "\u{8}")
         delete.keyEquivalentModifierMask = [.option, .command]
@@ -117,6 +122,7 @@ enum MainMenu {
         goMenu.addItem(withTitle: "Forward", action: #selector(MainWindowController.goForward(_:)), keyEquivalent: "]")
         goMenu.addItem(withTitle: "Enclosing Folder", action: #selector(MainWindowController.goToEnclosingFolder(_:)), keyEquivalent: function(NSUpArrowFunctionKey))
         goMenu.addItem(withTitle: "Go to Folder…", action: #selector(MainWindowController.goToFolder(_:)), keyEquivalent: "G")
+        goMenu.addItem(withTitle: "Trash", action: #selector(MainWindowController.goToTrash(_:)), keyEquivalent: "")
         goMenu.addItem(.separator())
         // Shows Tab for discoverability only: AppKit doesn't route plain Tab through menus, so
         // `FileOutlineView` handles the key itself. Disabled while editing text.

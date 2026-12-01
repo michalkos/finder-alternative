@@ -321,7 +321,7 @@ final class SidebarStore {
 
     // MARK: Favorites
 
-    /// Built-in Favorites in display order. Developer and iCloud Drive are listed only if they exist.
+    /// Built-in Favorites in display order, Trash last. Developer and iCloud Drive are listed only if they exist.
     nonisolated static func favorites(
         home: URL = FileManager.default.homeDirectoryForCurrentUser,
         exists: (URL) -> Bool = { FileManager.default.fileExists(atPath: $0.path) }
@@ -336,6 +336,7 @@ final class SidebarStore {
             (SidebarItem(location: .folder(inHome("Downloads")), title: "Downloads", symbolName: "arrow.down.circle"), false),
             (SidebarItem(location: .folder(URL(filePath: "/Applications", directoryHint: .isDirectory)), title: "Applications", symbolName: "app.dashed"), false),
             (SidebarItem(location: .folder(iCloudDrive), title: "iCloud Drive", symbolName: "icloud"), true),
+            (SidebarItem(location: .folder(inHome(".Trash")), title: "Trash", symbolName: "trash"), false),
         ]
         return candidates.filter { !$0.optional || $0.item.url.map(exists) == true }.map(\.item)
     }

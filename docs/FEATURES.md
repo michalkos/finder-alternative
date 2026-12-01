@@ -17,7 +17,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Calculate All Sizes (View menu or Settings ▸ Columns, all panes): folder and package sizes fill the Size column one by one, measured in the background without holding up browsing. A folder whose own entries change is measured again; Refresh (⌘R) measures every folder again. Sorting by Size still orders folders by name.
 - Click a header to sort (folders always first) by Name, any date, Size or Kind; Sort By also in the toolbar (lists the shown columns). Hiding the sort column sorts by Name.
 - Breadcrumb header: click any segment to jump to that folder; hovering a truncated segment expands its full name. Summary line: item count ("N of X items selected (14.2 MB)" with more than one selected: the selected files' combined size, folders not counted) and free space on the volume.
-- Navigation: double-click or ⌘↓ opens; ⌘↑ enclosing folder; ⌘[ / ⌘] back/forward; Go ▸ Go to Folder… (⇧⌘G, accepts `~`).
+- Navigation: double-click or ⌘↓ opens; ⌘↑ enclosing folder; ⌘[ / ⌘] back/forward; Go ▸ Go to Folder… (⇧⌘G, accepts `~`); Go ▸ Trash.
 - Opening a symbolic link to a folder navigates to its destination in the pane. Links to files open in their default app, and links to apps launch the app.
 - File ▸ Open With opens selected files or packages in an app you choose. The submenu shows names and icons for apps that can open every selected item, marks a shared default, and offers Other… to pick an app for this use.
 - Going up selects the folder you came from; Back/Forward restore the selection you left.
@@ -39,6 +39,8 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - New Folder (⇧⌘N) and New File (⌥⌘N, empty `untitled.txt`), both followed by inline rename.
 - Inline rename with Return (name stem pre-selected; Esc cancels).
 - Move to Trash (⌘⌫) with a confirmation sheet (Return to confirm, Esc to cancel). Delete Immediately… (⌥⌘⌫, hold ⌥ in the menu) asks for its own confirmation. Afterwards the row below the removed items is selected (or the one above, at the end of the list).
+- Trash (Favorites or Go ▸ Trash) shows your Trash folder. macOS lets only apps with Full Disk Access read it: without access the pane says so and offers Open Privacy Settings…. In the Trash, Move to Trash becomes Put Back (⌘⌫, File menu, context menu, toolbar): the selected items return to where they were trashed from (undoable); items whose original location is unknown stay, with an alert. New Folder/File, Paste, Compress and Copy/Move to Other Pane into it are disabled there.
+- Empty Trash… (app menu, ⇧⌘⌫) asks for confirmation (with the item count), then permanently deletes everything in the Trash, including items trashed from other volumes (the Trash view lists only the startup disk's). Without Full Disk Access it explains how to grant it.
 - Compress (File menu, context menu): a zip next to the items, named like Finder's (`Name.zip`, `Archive.zip` for several, `… 2.zip` if taken). Hold ⌥ for Compress with Password…: asks for the password twice (up to 80 bytes) and makes an encrypted (ZipCrypto, weak) zip. Disabled in tag/search views.
 - Undo / Redo (⌘Z / ⇧⌘Z) for copy, move, rename, trash, new folder/file, compress. Delete Immediately can't be undone.
 - Conflict sheet: Keep Both, Replace, Skip, Stop, with "Apply to All" for multi-item operations.
@@ -50,11 +52,11 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Open in Terminal / Open in Editor (File menu, toolbar) for the selected folder or the current one; apps chosen in Settings (editor is asked for on first use).
 
 ## Context menu (list and icons)
-- On items: Open, Open With ▸ (file and package selections), Open in Other Pane, Show in Enclosing Folder (tag and search views: opens the item's folder in the pane with it selected), Quick Look, Get Info, Rename, Compress / Compress with Password… (⌥), Copy, Copy as Pathname (⌥), Share…, Copy/Move to Other Pane, Tags ▸ (the color tags, checked when the selection has them; choosing one adds it, or removes it if every item has it; undoable), Add to Group ▸, Move to Trash / Delete Immediately (⌥).
+- On items: Open, Open With ▸ (file and package selections), Open in Other Pane, Show in Enclosing Folder (tag and search views: opens the item's folder in the pane with it selected), Quick Look, Get Info, Rename, Compress / Compress with Password… (⌥), Copy, Copy as Pathname (⌥), Share…, Copy/Move to Other Pane, Tags ▸ (the color tags, checked when the selection has them; choosing one adds it, or removes it if every item has it; undoable), Add to Group ▸, Move to Trash (Put Back in the Trash) / Delete Immediately (⌥).
 - On empty space: New Folder, New File, Get Info, Paste, Move Items Here (⌥), Refresh.
 
 ## Drag and drop
-- Drag between panes, onto folder rows or icons (an expanded folder also takes drops over its children), and onto sidebar rows. Same volume = move, other volume or ⌥ = copy, ⌘ = move.
+- Drag between panes, onto folder rows or icons (an expanded folder also takes drops over its children), and onto sidebar rows. Same volume = move, other volume or ⌥ = copy, ⌘ = move. Dropping onto the Trash (its sidebar row or a pane showing it) moves the items to the Trash.
 - Spring-loaded folders: hover a folder (list, icons or sidebar) during a drag to open it.
 - Drag files out to other apps; accept drops from other apps, including file promises (Mail, Photos…).
 
@@ -62,9 +64,9 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Sections: Devices, Recent Folders, Tags, Favorites, then your own groups. Sections collapse; collapse state is remembered.
 - Click opens in the active pane; ⌥-click or middle-click opens in the other pane (expanding dual layout). The entry matching the active pane's folder is highlighted.
 - Devices: mounted volumes with live free space and an eject button for removable ones.
-- Recent Folders: the last 15 folders shown in either pane (collapsed by default).
+- Recent Folders: the last 15 folders shown in either pane, except the Trash (collapsed by default).
 - Tags: Finder color tags plus custom tags in use; clicking one shows all tagged files as a live, read-only virtual folder.
-- Favorites: Home, Desktop, Documents, Developer, Downloads, Applications, iCloud Drive (when present).
+- Favorites: Home, Desktop, Documents, Developer, Downloads, Applications, iCloud Drive (when present), Trash.
 - Custom groups: create/rename/delete groups; pin folders by dragging them between a group's rows or onto its header; reorder by drag, also across groups. Per-pin: Open in Opposite Pane, Reveal Parent Folder, Change Icon… (SF Symbol picker), Rename Alias…, Move to Group ▸, Remove from Sidebar. Missing folders are dimmed, never removed.
 
 ## Session memory

@@ -212,6 +212,7 @@ private struct TabLabel {
 
     private static func name(of location: PaneLocation) -> String {
         switch location {
+        case .folder(let url) where Trash.isTrash(url): "Trash"
         case .folder(let url): url.lastPathComponent.isEmpty ? "/" : url.lastPathComponent
         case .tag(let name): name
         case .search(let query, _): "Search: \(query)"

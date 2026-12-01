@@ -243,13 +243,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     }
 
     /// Feeds every folder either pane shows (including the restored ones at launch) into the
-    /// sidebar's Recent Folders. Tag views aren't folders, so they aren't recorded.
+    /// sidebar's Recent Folders. Tag views aren't folders, so they aren't recorded; nor is the Trash (a Favorite).
     private func startRecordingRecents() {
         let tabs = workspaceTabs, sidebarStore = sidebarStore
         for side in [PaneSide.left, .right] {
             Task {
                 for await url in Observations({ tabs.selected.workspace.pane(side).currentURL }) {
-                    if let url { sidebarStore.recordVisit(url) }
+                    if let url, !Trash.isTrash(url) { sidebarStore.recordVisit(url) }
                 }
             }
         }
@@ -495,6 +495,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     @objc func goBack(_ sender: Any?) { workspaceState.activePane.goBack() }
     @objc func goForward(_ sender: Any?) { workspaceState.activePane.goForward() }
     @objc func goToEnclosingFolder(_ sender: Any?) { workspaceState.activePane.goUp() }
+    @objc func goToTrash(_ sender: Any?) { workspaceState.activePane.navigate(to: Trash.home) }
 
     /// Asks for a path in a sheet and shows it in the active pane: a folder is opened, a file or
     /// package is revealed in its folder. Relative paths start at the active pane's folder (else Home).
@@ -646,10 +647,19 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     /// ⌥ alternate of Compress: asks for a password first and makes an encrypted zip.
     @objc func compressWithPassword(_ sender: Any?) { fileOperations.askPasswordAndCompress(selectedURLs, in: workspaceState) }
 
-    @objc func moveToTrash(_ sender: Any?) { fileOperations.confirmAndTrash(selectedURLs, in: workspaceState) }
+    /// ⌘⌫. In the Trash it puts the selection back where it was trashed from instead, as in Finder.
+    @objc func moveToTrash(_ sender: Any?) {
+        if workspaceState.activePane.isTrash {
+            fileOperations.putBack(selectedURLs, in: workspaceState)
+        } else {
+            fileOperations.confirmAndTrash(selectedURLs, in: workspaceState)
+        }
+    }
     /// ⌥⌘⌫ (⌥ alternate of Move to Trash): permanently deletes the selection after a confirmation.
     @objc func deleteImmediately(_ sender: Any?) { fileOperations.confirmAndDelete(selectedURLs, in: workspaceState) }
     @objc func refresh(_ sender: Any?) { workspaceState.activePane.refresh() }
+    /// ⇧⌘⌫ (app menu): permanently deletes everything in the Trash, every volume's, after a confirmation.
+    @objc func emptyTrash(_ sender: Any?) { fileOperations.confirmAndEmptyTrash(in: workspaceState) }
 
     // MARK: Open in Terminal / Editor
 
@@ -703,6 +713,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         if menuItem.action == #selector(selectViewMode(_:)) {
             menuItem.state = menuItem.representedObject as? String == workspaceState.activePane.viewMode.rawValue ? .on : .off
         }
+        if menuItem.action == #selector(moveToTrash(_:)) {
+            menuItem.title = workspaceState.activePane.isTrash ? "Put Back" : "Move to Trash"
+        }
         if menuItem.action == #selector(openInTerminal(_:)) { menuItem.title = ExternalApp.terminal.menuTitle() }
         if menuItem.action == #selector(openInEditor(_:)) { menuItem.title = ExternalApp.editor.menuTitle() }
         let sort = workspaceState.activePane.sort
@@ -724,13 +737,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             let symbol = workspaceState.activePane.showHidden ? "eye" : "eye.slash"
             item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: item.label)
         }
+        if item.action == #selector(moveToTrash(_:)) {
+            item.toolTip = workspaceState.activePane.isTrash ? "Put Back (⌘⌫)" : "Move to Trash (⌘⌫)"
+        }
         if item.action == #selector(openInTerminal(_:)) { item.toolTip = ExternalApp.terminal.menuTitle() }
         if item.action == #selector(openInEditor(_:)) { item.toolTip = ExternalApp.editor.menuTitle() }
         return canPerform(item.action)
     }
 
     /// Shared by menu and toolbar validation. Actions that create items in a pane's folder are
-    /// disabled while it shows a virtual folder (tag, search results).
+    /// disabled while it shows a virtual folder (tag, search results) or the Trash.
     private func canPerform(_ action: Selector?) -> Bool {
         let pane = workspaceState.activePane
         let isDual = workspaceState.layout == .dual
@@ -738,7 +754,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         // Keys like Tab, Return and ⌘⌫ must keep working in text fields: a disabled item lets the key through.
         let isEditingText = window?.firstResponder is NSText
         switch action {
-        case #selector(newWorkspaceTab(_:)): return window?.attachedSheet == nil
+        case #selector(newWorkspaceTab(_:)), #selector(emptyTrash(_:)): return window?.attachedSheet == nil
         case #selector(nextWorkspaceTab(_:)), #selector(previousWorkspaceTab(_:)):
             return window?.attachedSheet == nil && hasMultipleWorkspaceTabs
         case #selector(openSelection(_:)), #selector(toggleQuickLook(_:)), #selector(copy(_:)): return hasSelection
@@ -752,10 +768,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         case #selector(matchOtherPane(_:)): return isDual
         case #selector(copyToOtherPane(_:)), #selector(moveToOtherPane(_:)):
             return isDual && hasSelection && !isEditingText && workspaceState.inactivePane.currentURL != nil
+                && !workspaceState.inactivePane.isTrash
         case #selector(paste(_:)), #selector(pasteByMoving(_:)):
-            return pane.currentURL != nil
+            return pane.currentURL != nil && !pane.isTrash
                 && NSPasteboard.general.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
-        case #selector(newFolder(_:)), #selector(newFile(_:)): return pane.currentURL != nil
+        case #selector(newFolder(_:)), #selector(newFile(_:)): return pane.currentURL != nil && !pane.isTrash
         case #selector(focusSearch(_:)):
             // The user may have removed the field from the toolbar.
             return pane.location.baseFolder != nil && window?.toolbar?.items.contains(searchItem) == true
@@ -764,7 +781,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         case #selector(renameSelection(_:)): return workspace.activeBrowser.selectedURLs.count == 1 && !isEditingText
         case #selector(moveToTrash(_:)), #selector(deleteImmediately(_:)): return hasSelection && !isEditingText
         case #selector(compress(_:)), #selector(compressWithPassword(_:)):
-            return pane.currentURL != nil && !isEditingText && Archive.folder(of: selectedURLs) != nil
+            return pane.currentURL != nil && !pane.isTrash && !isEditingText && Archive.folder(of: selectedURLs) != nil
         default: return true
         }
     }

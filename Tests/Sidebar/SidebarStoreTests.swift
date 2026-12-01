@@ -7,17 +7,17 @@ struct SidebarFavoritesTests {
 
     @Test func optionalFavoritesAppearOnlyWhenTheyExist() {
         let without = SidebarStore.favorites(home: home, exists: { _ in false }).map(\.title)
-        #expect(without == ["test", "Desktop", "Documents", "Downloads", "Applications"])
+        #expect(without == ["test", "Desktop", "Documents", "Downloads", "Applications", "Trash"])
 
         let with = SidebarStore.favorites(home: home, exists: { _ in true }).map(\.title)
-        #expect(with == ["test", "Desktop", "Documents", "Developer", "Downloads", "Applications", "iCloud Drive"])
+        #expect(with == ["test", "Desktop", "Documents", "Developer", "Downloads", "Applications", "iCloud Drive", "Trash"])
     }
 
     @Test func favoritesPointAtExpectedLocations() {
         let paths = SidebarStore.favorites(home: home, exists: { _ in true }).map(\.url?.path)
         #expect(paths == [
             "/Users/test", "/Users/test/Desktop", "/Users/test/Documents", "/Users/test/Developer",
-            "/Users/test/Downloads", "/Applications", "/Users/test/Library/Mobile Documents/com~apple~CloudDocs",
+            "/Users/test/Downloads", "/Applications", "/Users/test/Library/Mobile Documents/com~apple~CloudDocs", "/Users/test/.Trash",
         ])
     }
 }

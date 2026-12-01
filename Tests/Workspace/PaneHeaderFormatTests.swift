@@ -40,6 +40,12 @@ struct PaneHeaderFormatTests {
         #expect(PaneHeaderFormat.summary(itemCount: 42, selectedCount: 1, selectedSize: 100, availableCapacity: nil) == "42 items")
     }
 
+    @Test func trashExplainsMissingFullDiskAccess() {
+        #expect(PaneHeaderFormat.message(for: .permissionDenied) == "You don't have permission to view this folder")
+        #expect(PaneHeaderFormat.message(for: .permissionDenied, inTrash: true) == "Pairpane needs Full Disk Access to show the Trash")
+        #expect(PaneHeaderFormat.message(for: .notFound, inTrash: true) == "Folder not found")
+    }
+
     @Test func searchSummaryShowsProgressAndLimit() {
         #expect(PaneHeaderFormat.searchSummary("3 items", itemCount: 3, isSearching: true) == "3 items, searching…")
         #expect(PaneHeaderFormat.searchSummary("3 items", itemCount: 3, isSearching: false) == "3 items")

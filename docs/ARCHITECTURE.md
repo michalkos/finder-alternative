@@ -12,7 +12,7 @@ One app target, no frameworks. Folders under `Sources/` are modules by conventio
 | `App/` | Entry point, app delegate, main menu, toolbar, the one window, Spaces summoning, `pairpane` CLI | `main.swift`, `AppDelegate`, `MainWindowController`, `MainMenu`, `MainToolbar` / `ToolbarButton`, `WindowSummoner`, `OpenRequest`, `OpenWithMenu`, `CommandLineTool`, `AppUpdater` (Sparkle) |
 | `Workspace/` | Tabs, panes, file views, file operation UI, Get Info | `WorkspaceTabs`, `WorkspaceState`, `PaneState`, `PaneLocation`, `FileBrowser`, `FileListViewController`, `FileIconViewController`, `PaneViewController`, `WorkspaceSplitViewController`, `FileContextMenu`, `FileOperationsController`, `ListUpdate`, `FileSortDescriptor`, `ThumbnailCache` |
 | `Sidebar/` | Sidebar model and outline view | `SidebarStore`, `SidebarViewController`, `CustomGroups`, `RecentFolders`, `FinderTag` |
-| `FileEngine/` | Filesystem I/O, no UI | `DirectoryLoader`, `DirectoryWatcher`, `SpotlightQuery`, `FileOperationQueue` / `FileOperationRunner`, `FileItem`, `FileInfo`, `Archive` |
+| `FileEngine/` | Filesystem I/O, no UI | `DirectoryLoader`, `DirectoryWatcher`, `SpotlightQuery`, `FileOperationQueue` / `FileOperationRunner`, `FileItem`, `FileInfo`, `Archive`, `Trash` (Trash folders, Put Back records, Empty Trash's list), `DSStore` (`.DS_Store` reader) |
 | `Session/` | Save and restore the session | `SessionSnapshot`, `SessionStore`, `SessionRestore` |
 | `Settings/` | Preferences and the Settings window | `AppSettings`, `SettingsWindowController`, `DefaultFileViewer`, `ExternalApp` |
 | `Shared/` | Small helpers used by several modules | `FileDrop`, `SpringLoader`, `releaseInBackground` |
@@ -102,6 +102,11 @@ FileBrowser / sidebar ─perform(FileOperation)─▶ FileOperationsController (
 - `FileOperation` is a `Sendable` enum (copy, move, rename, trash, delete, new folder/file, restore,
   compress). Views and the sidebar never touch the filesystem; they get a `perform(FileOperation)`
   closure.
+- The Trash is a plain `.folder(Trash.home)` location; `PaneState.isTrash` turns Move to Trash into Put Back
+  (a `restore` to the locations `Trash.originalLocations` reads from Finder's Put Back records in the Trash's
+  `.DS_Store`, which `FileManager.trashItem` writes too) and disables creating items there. Empty Trash is a
+  `delete` of `Trash.contents` (every volume's Trash). `~/.Trash` is TCC-protected: without Full Disk Access
+  these fail with a permission error, which the pane header and the Empty Trash alert explain.
 - `FileOperationsController` registers each operation's inverse (`FileOperation.undo(after:)`) with
   its `UndoManager`, which is the window's (`windowWillReturnUndoManager`), and the redo once undone.
   New operations must define their undo there. Delete Immediately has none.

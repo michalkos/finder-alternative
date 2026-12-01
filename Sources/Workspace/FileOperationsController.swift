@@ -46,6 +46,60 @@ final class FileOperationsController {
         )
     }
 
+    /// Moves `urls` (items in a Trash folder) back to where they were trashed from (undoable). Items the
+    /// Trash has no Put Back record for stay, and an alert names them.
+    func putBack(_ urls: [URL], in workspace: WorkspaceState) {
+        guard !urls.isEmpty, let window else { return }
+        Task {
+            let locations = await Trash.originalLocations(of: urls)
+            let moves = urls.compactMap { url in locations[url].map { FileMove(from: url, to: $0) } }
+            if !moves.isEmpty { await run(.restore(moves), in: workspace) }
+            let unknown = urls.filter { locations[$0] == nil }
+            guard !unknown.isEmpty else { return }
+            let alert = NSAlert()
+            alert.messageText = unknown.count == 1
+                ? "“\(unknown[0].lastPathComponent)” can’t be put back because its original location is unknown."
+                : "\(unknown.count) items can’t be put back because their original locations are unknown."
+            alert.informativeText = "Drag \(unknown.count == 1 ? "it" : "them") out of the Trash instead."
+            await alert.beginSheetModal(for: window)
+        }
+    }
+
+    /// Lists the Trash folders (`Trash.contents`), asks for confirmation, then permanently deletes everything
+    /// in them. Without Full Disk Access it explains how to grant it instead; with nothing in the Trash it beeps.
+    func confirmAndEmptyTrash(in workspace: WorkspaceState) {
+        guard let window else { return }
+        Task {
+            let contents: [URL]
+            do {
+                contents = try await Trash.contents()
+            } catch {
+                let alert = NSAlert()
+                alert.messageText = "The Trash can’t be emptied."
+                guard error as? DirectoryLoadError == .permissionDenied else {
+                    alert.informativeText = error.localizedDescription
+                    await alert.beginSheetModal(for: window)
+                    return
+                }
+                alert.informativeText = "Pairpane needs Full Disk Access to empty the Trash. Turn it on for Pairpane in System Settings ▸ Privacy & Security ▸ Full Disk Access."
+                alert.addButton(withTitle: "Open Privacy Settings")
+                alert.addButton(withTitle: "Cancel").keyEquivalent = "\u{1b}"
+                if await alert.beginSheetModal(for: window) == .alertFirstButtonReturn {
+                    NSWorkspace.shared.open(Trash.fullDiskAccessSettings)
+                }
+                return
+            }
+            guard !contents.isEmpty else { return NSSound.beep() }
+            confirm(
+                "Are you sure you want to permanently erase the items in the Trash?",
+                detail: "\(contents.count == 1 ? "1 item" : "\(contents.count.formatted()) items") will be deleted immediately. You can’t undo this action.",
+                button: "Empty Trash",
+                isDestructive: true,
+                then: .delete(contents), in: workspace
+            )
+        }
+    }
+
     /// Asks for a password (twice) in a sheet, warning that ZipCrypto is weak, then zips `urls` encrypted with it.
     /// Compress (Return) is enabled only while both fields hold the same password of 1 to `Archive.maxPasswordLength`
     /// bytes; Esc cancels.

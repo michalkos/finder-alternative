@@ -63,4 +63,15 @@ struct FileDropTests {
         // Only refused when every source is already there.
         #expect(transfer([file, URL(filePath: "/Users/me/other/b.txt")], into: own) == .move)
     }
+
+    @Test func dropsIntoTheTrashMoveToTrash() throws {
+        let other = URL(filePath: "/Volumes/Disk/.Trashes/\(getuid())", directoryHint: .isDirectory)
+        for trash in [Trash.home, other] {
+            let result = transfer([file], into: trash, option: true, sameVolume: false)
+            #expect(result == .trash)
+            #expect(result?.operation([file], into: trash) == .trash([file]))
+            #expect(transfer([file], into: trash, allowed: .copy) == nil)
+            #expect(transfer([trash.appending(path: "a.txt")], into: trash) == nil)
+        }
+    }
 }
