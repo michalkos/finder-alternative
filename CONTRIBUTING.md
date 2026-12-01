@@ -8,7 +8,7 @@ coding agents alike.
 ## Requirements
 
 - macOS 26 or later
-- Xcode 26 or later (CI pins Xcode 26.6)
+- Xcode 26 or later (CI pins Xcode 27.2)
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen): `brew install xcodegen`
 
 ## Build and test
@@ -81,7 +81,7 @@ main-thread stall over 50ms during scrolling or churn. Put the numbers in the ch
 ## CI
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `master`: XcodeGen, then a single
-`xcodebuild test` on a `macos-26` runner with Xcode 26.6. Changes that only touch Markdown, `docs/` or
+`xcodebuild test` on an `xcode-27` runner with Xcode 27.2. Changes that only touch Markdown, `docs/` or
 `LICENSE` skip it. If tests fail, the result bundle is uploaded as the `TestResults` artifact. Make sure
 the build and tests pass locally first. CI on pull requests from first-time contributors waits for a
 maintainer's approval. Releases are a separate
