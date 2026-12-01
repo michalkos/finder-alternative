@@ -142,7 +142,8 @@ final class SidebarStore {
         }
     }
 
-    /// Keeps Devices live: refreshes now, on mount/unmount/rename, and every 60s for free space.
+    /// Keeps Devices live: refreshes now and on mount/unmount/rename; free space is polled while
+    /// the sidebar is on screen (`setOnScreen`).
     func startMonitoringDevices() {
         guard monitoring.isEmpty else { return }
         let center = NSWorkspace.shared.notificationCenter
@@ -154,13 +155,24 @@ final class SidebarStore {
                 MainActor.assumeIsolated { self?.refreshDevices() }
             }
         }
+        refreshDevices()
+    }
+
+    /// Runs the 60s free-space / missing-pin poll only while the sidebar is on screen; the window
+    /// controller reports occlusion changes (hidden, minimized, covered, other Space). Coming back on
+    /// screen refreshes at once. Mount/unmount/rename notifications work either way.
+    func setOnScreen(_ onScreen: Bool) {
+        guard onScreen != (periodicRefresh != nil) else { return }
+        periodicRefresh?.cancel()
+        periodicRefresh = nil
+        guard onScreen else { return }
+        refreshDevices()
         periodicRefresh = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .seconds(60))
+            // Sleep throws on cancellation, which ends the loop without a final refresh.
+            while (try? await Task.sleep(for: .seconds(60))) != nil {
                 self?.refreshDevices()
             }
         }
-        refreshDevices()
     }
 
     /// Unmounts the volume (all partitions) and ejects its disk. The unmount notification

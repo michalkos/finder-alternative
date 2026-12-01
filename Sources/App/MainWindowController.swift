@@ -407,6 +407,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     /// File operation undo/redo (Edit > Undo ⌘Z); text fields being edited share it for typing.
     func windowWillReturnUndoManager(_ window: NSWindow) -> UndoManager? { fileOperations.undoManager }
 
+    /// Pauses sidebar disk polling while the window can't be seen (closing only hides it).
+    func windowDidChangeOcclusionState(_ notification: Notification) {
+        guard let window else { return }
+        sidebarStore.setOnScreen(window.occlusionState.contains(.visible))
+    }
+
     func windowDidMove(_ notification: Notification) { windowFrameDidChange() }
     func windowDidResize(_ notification: Notification) { windowFrameDidChange() }
 
