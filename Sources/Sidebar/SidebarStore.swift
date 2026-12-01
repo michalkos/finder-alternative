@@ -195,8 +195,7 @@ final class SidebarStore {
         let keys: [URLResourceKey] = [
             .volumeLocalizedNameKey, .volumeIsBrowsableKey, .volumeIsRootFileSystemKey, .volumeIsInternalKey,
             .volumeIsLocalKey, .volumeIsEjectableKey, .volumeIsRemovableKey,
-            .volumeAvailableCapacityForImportantUsageKey, .volumeAvailableCapacityKey,
-        ]
+        ] + VolumeCapacity.keys
         let urls = FileManager.default.mountedVolumeURLs(includingResourceValuesForKeys: keys, options: [.skipHiddenVolumes]) ?? []
         return urls.compactMap { url in
             guard let values = try? url.resourceValues(forKeys: Set(keys)) else { return nil }
@@ -209,9 +208,7 @@ final class SidebarStore {
                 isLocal: values.volumeIsLocal ?? true,
                 isEjectable: values.volumeIsEjectable ?? false,
                 isRemovable: values.volumeIsRemovable ?? false,
-                // "Important usage" matches Finder on APFS; plain capacity covers volumes that don't report it.
-                availableCapacity: values.volumeAvailableCapacityForImportantUsage
-                    ?? values.volumeAvailableCapacity.map(Int64.init)
+                availableCapacity: VolumeCapacity.available(in: values)
             )
         }
     }

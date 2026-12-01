@@ -150,7 +150,6 @@ enum PaneHeaderFormat {
     static func availableCapacity(at url: URL) async -> Int64? {
         var url = url
         url.removeAllCachedResourceValues() // otherwise a revisited URL reports stale free space
-        return try? url.resourceValues(forKeys: [.volumeAvailableCapacityForImportantUsageKey])
-            .volumeAvailableCapacityForImportantUsage
+        return (try? url.resourceValues(forKeys: VolumeCapacity.keys)).flatMap(VolumeCapacity.available(in:))
     }
 }
