@@ -12,7 +12,7 @@ One app target, no frameworks. Folders under `Sources/` are modules by conventio
 | `App/` | Entry point, app delegate, main menu, toolbar, the one window, Spaces summoning, `pairpane` CLI | `main.swift`, `AppDelegate`, `MainWindowController`, `MainMenu`, `MainToolbar` / `ToolbarButton`, `WindowSummoner`, `OpenRequest`, `OpenWithMenu`, `CommandLineTool`, `AppUpdater` (Sparkle) |
 | `Workspace/` | Tabs, panes, file views, file operation UI, Get Info | `WorkspaceTabs`, `WorkspaceState`, `PaneState`, `PaneLocation`, `FileBrowser`, `FileListViewController`, `FileIconViewController`, `PaneViewController`, `WorkspaceSplitViewController`, `FileContextMenu`, `FileOperationsController`, `ListUpdate`, `FileSortDescriptor`, `ThumbnailCache` |
 | `Sidebar/` | Sidebar model and outline view | `SidebarStore`, `SidebarViewController`, `CustomGroups`, `RecentFolders`, `FinderTag` |
-| `FileEngine/` | Filesystem I/O, no UI | `DirectoryLoader`, `DirectoryWatcher`, `SpotlightQuery`, `FileOperationQueue` / `FileOperationRunner`, `FileItem`, `FileInfo`, `Archive`, `Trash` (Trash folders, Put Back records, Empty Trash's list), `DSStore` (`.DS_Store` reader) |
+| `FileEngine/` | Filesystem I/O, no UI | `DirectoryLoader`, `DirectoryWatcher`, `SpotlightQuery`, `FileOperationQueue` / `FileOperationRunner`, `FileItem`, `FileInfo`, `Archive`, `Trash` (Trash folders, Put Back records, Empty Trash's list), `DSStore` (`.DS_Store` reader), `ServerConnection` (Connect to Server: NetFS mounts, recent servers) |
 | `Session/` | Save and restore the session | `SessionSnapshot`, `SessionStore`, `SessionRestore` |
 | `Settings/` | Preferences and the Settings window | `AppSettings`, `SettingsWindowController`, `DefaultFileViewer`, `ExternalApp` |
 | `Shared/` | Small helpers used by several modules | `FileDrop`, `SpringLoader`, `releaseInBackground` |
@@ -116,8 +116,8 @@ FileBrowser / sidebar ─perform(FileOperation)─▶ FileOperationsController (
 
 - `SessionSnapshot` (versioned, `currentVersion`) holds the tabs (`WorkspaceTabsSnapshot` →
   `WorkspaceSnapshot` → `PaneSnapshot`; the selected workspace is also kept in `workspace` for files
-  written before tabs), the window (frame, sidebar visibility and width) and `SidebarStore.snapshot`
-  (groups, collapsed sections). A file with another version is moved to `session.json.bak` and the
+  written before tabs), the window (frame, sidebar visibility and width), `SidebarStore.snapshot`
+  (groups, collapsed sections) and Connect to Server's `recentServers` (optional: older files lack it). A file with another version is moved to `session.json.bak` and the
   app starts fresh; there are no migrations.
 - `MainWindowController.init` loads it via `SessionStore.load()`, passes it through
   `SessionRestore.validated` (missing folders fall back to the nearest existing ancestor or Home and

@@ -29,6 +29,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     private var sidebarWidth: Double?
     /// What was last typed into Go to Folder; prefills the next one (as Finder does). Not persisted.
     private var lastGoToFolderInput: String?
+    /// Connect to Server's recent addresses, most recent first; saved with the session.
+    private var recentServers: [String]
     private var sidebarResizeObserver: (any NSObjectProtocol)?
     /// Recursive search of the active pane's folder (`PaneState.search`); shows its query while it shows results.
     private let searchItem = NSSearchToolbarItem(itemIdentifier: MainToolbar.search)
@@ -42,6 +44,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         // Validate the saved paths once before anything is shown.
         let restored = session.load().map { SessionRestore.validated($0) }
         let saved = restored?.snapshot
+        recentServers = saved?.recentServers ?? []
 
         let window = MainWindow(
             contentRect: NSRect(x: 0, y: 0, width: 1100, height: 700),
@@ -374,7 +377,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             window: WindowSnapshot(frame: windowFrame, sidebarVisible: !sidebarItem.isCollapsed, sidebarWidth: sidebarWidth),
             workspace: workspaceState.snapshot,
             sidebar: sidebarStore.snapshot,
-            workspaceTabs: workspaceTabs.snapshot
+            workspaceTabs: workspaceTabs.snapshot,
+            recentServers: recentServers
         )
     }
 
@@ -525,6 +529,46 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             }
             pane.navigate(to: request.folder)
             pane.selection = request.selection // kept once the folder's listing contains it
+        }
+    }
+
+    /// ⌘K: asks for a server address in a sheet (recent ones in its pop-up list), mounts the share and shows
+    /// it in the active pane. The system asks for credentials if the server needs them.
+    @objc func connectToServer(_ sender: Any?) {
+        guard let window, window.attachedSheet == nil else { return }
+        let alert = NSAlert()
+        alert.messageText = "Connect to Server"
+        alert.informativeText = "Enter a server address, e.g. smb://server/share. Addresses without a protocol use SMB."
+        alert.addButton(withTitle: "Connect")
+        alert.addButton(withTitle: "Cancel")
+        let field = NSComboBox(frame: NSRect(x: 0, y: 0, width: 320, height: 26))
+        field.placeholderString = "smb://server/share"
+        field.completes = true
+        field.addItems(withObjectValues: recentServers)
+        field.stringValue = recentServers.first ?? ""
+        alert.accessoryView = field
+        alert.window.initialFirstResponder = field
+        let pane = workspaceState.activePane
+        Task {
+            guard await alert.beginSheetModal(for: window) == .alertFirstButtonReturn else { return }
+            let failure = NSAlert()
+            guard let url = ServerConnection.url(from: field.stringValue) else {
+                failure.messageText = "“\(field.stringValue)” isn’t a server address."
+                failure.informativeText = "Enter an address like smb://server/share."
+                return await failure.beginSheetModal(for: window)
+            }
+            do {
+                let volume = try await ServerConnection.mount(url)
+                recentServers = ServerConnection.recording(url, in: recentServers)
+                scheduleSessionSave()
+                pane.navigate(to: volume)
+            } catch let error as ServerConnection.MountError where error.isCancellation {
+                return
+            } catch {
+                failure.messageText = "There was a problem connecting to the server “\(url.host() ?? field.stringValue)”."
+                failure.informativeText = error.localizedDescription
+                await failure.beginSheetModal(for: window)
+            }
         }
     }
 
@@ -754,7 +798,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         // Keys like Tab, Return and ⌘⌫ must keep working in text fields: a disabled item lets the key through.
         let isEditingText = window?.firstResponder is NSText
         switch action {
-        case #selector(newWorkspaceTab(_:)), #selector(emptyTrash(_:)): return window?.attachedSheet == nil
+        case #selector(newWorkspaceTab(_:)), #selector(emptyTrash(_:)), #selector(connectToServer(_:)): return window?.attachedSheet == nil
         case #selector(nextWorkspaceTab(_:)), #selector(previousWorkspaceTab(_:)):
             return window?.attachedSheet == nil && hasMultipleWorkspaceTabs
         case #selector(openSelection(_:)), #selector(toggleQuickLook(_:)), #selector(copy(_:)): return hasSelection

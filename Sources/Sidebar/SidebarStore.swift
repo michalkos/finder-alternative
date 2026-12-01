@@ -175,14 +175,15 @@ final class SidebarStore {
         }
     }
 
-    /// Unmounts the volume (all partitions) and ejects its disk. The unmount notification
-    /// then refreshes Devices; errors are for the caller to present.
+    /// Unmounts the volume and ejects its disk (all partitions); a network volume is just unmounted.
+    /// The unmount notification then refreshes Devices; errors are for the caller to present.
     func eject(_ volumeURL: URL) async throws {
-        try await FileManager.default.unmountVolume(at: volumeURL, options: [.allPartitionsAndEjectDisk])
+        let isLocal = (try? volumeURL.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) ?? true
+        try await FileManager.default.unmountVolume(at: volumeURL, options: isLocal ? [.allPartitionsAndEjectDisk] : [])
     }
 
     /// Devices rows for the user-visible volumes: browsable, not under `/System/Volumes`,
-    /// startup disk first, then by name.
+    /// startup disk first, then by name. Removable, ejectable and network volumes get an eject button.
     nonisolated static func devices(from volumes: [VolumeInfo]) -> [SidebarItem] {
         volumes
             .filter { $0.isBrowsable && !$0.url.path.hasPrefix("/System/Volumes/") }
@@ -196,7 +197,7 @@ final class SidebarStore {
                     title: volume.name,
                     symbolName: !volume.isLocal ? "network" : volume.isInternal ? "internaldrive" : "externaldrive",
                     availableCapacity: volume.availableCapacity,
-                    isEjectable: !volume.isRootFileSystem && (volume.isEjectable || volume.isRemovable)
+                    isEjectable: !volume.isRootFileSystem && (volume.isEjectable || volume.isRemovable || !volume.isLocal)
                 )
             }
     }

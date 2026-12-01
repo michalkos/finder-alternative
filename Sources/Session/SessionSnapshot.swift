@@ -12,6 +12,8 @@ struct SessionSnapshot: Codable, Equatable, Sendable {
     var workspace: WorkspaceSnapshot
     var sidebar: SidebarSnapshot
     var workspaceTabs: WorkspaceTabsSnapshot?
+    /// Connect to Server's recent addresses, most recent first (`ServerConnection.recording`); nil in older files.
+    var recentServers: [String]?
 }
 
 /// Main window geometry and sidebar split.

@@ -18,6 +18,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Click a header to sort (folders always first) by Name, any date, Size or Kind; Sort By also in the toolbar (lists the shown columns). Hiding the sort column sorts by Name.
 - Breadcrumb header: click any segment to jump to that folder; hovering a truncated segment expands its full name. Summary line: item count ("N of X items selected (14.2 MB)" with more than one selected: the selected files' combined size, folders not counted) and free space on the volume.
 - Navigation: double-click or ⌘↓ opens; ⌘↑ enclosing folder; ⌘[ / ⌘] back/forward; Go ▸ Go to Folder… (⇧⌘G, accepts `~`); Go ▸ Trash.
+- Go ▸ Connect to Server… (⌘K): enter a server address (`smb://server/share`; without a protocol SMB is used; also `nfs://`, `afp://`, WebDAV `https://`…) or pick a recent one from the field's list (last 10, typed passwords never kept). The share is mounted (macOS asks for credentials or which shares to mount when needed) and opens in the active pane. A share that's already mounted just opens.
 - Opening a symbolic link to a folder navigates to its destination in the pane. Links to files open in their default app, and links to apps launch the app.
 - File ▸ Open With opens selected files or packages in an app you choose. The submenu shows names and icons for apps that can open every selected item, marks a shared default, and offers Other… to pick an app for this use.
 - Going up selects the folder you came from; Back/Forward restore the selection you left.
@@ -63,14 +64,14 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 ## Sidebar
 - Sections: Devices, Recent Folders, Tags, Favorites, then your own groups. Sections collapse; collapse state is remembered.
 - Click opens in the active pane; ⌥-click or middle-click opens in the other pane (expanding dual layout). The entry matching the active pane's folder is highlighted.
-- Devices: mounted volumes with live free space and an eject button for removable ones.
+- Devices: mounted volumes with live free space and an eject button for removable ones and network shares (which it unmounts).
 - Recent Folders: the last 15 folders shown in either pane, except the Trash (collapsed by default).
 - Tags: Finder color tags plus custom tags in use; clicking one shows all tagged files as a live, read-only virtual folder.
 - Favorites: Home, Desktop, Documents, Developer, Downloads, Applications, iCloud Drive (when present), Trash.
 - Custom groups: create/rename/delete groups; pin folders by dragging them between a group's rows or onto its header; reorder by drag, also across groups. Per-pin: Open in Opposite Pane, Reveal Parent Folder, Change Icon… (SF Symbol picker), Rename Alias…, Move to Group ▸, Remove from Sidebar. Missing folders are dimmed, never removed.
 
 ## Session memory
-- Restored on relaunch: tab order and the selected tab. Each tab restores its layout, split ratio, active pane, and both panes' location (including tag/search views), history, sort, hidden-files setting, view (list or icons), and selection. Window geometry, sidebar visibility and width, custom groups, collapsed sections, and recent folders are shared by all tabs.
+- Restored on relaunch: tab order and the selected tab. Each tab restores its layout, split ratio, active pane, and both panes' location (including tag/search views), history, sort, hidden-files setting, view (list or icons), and selection. Window geometry, sidebar visibility and width, custom groups, collapsed sections, recent folders and Connect to Server's recent servers are shared by all tabs.
 - Missing folders on restore fall back to the nearest existing parent (or Home), with a short banner in the pane.
 
 ## Settings (⌘,)

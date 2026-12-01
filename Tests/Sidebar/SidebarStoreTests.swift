@@ -46,7 +46,7 @@ struct SidebarDevicesTests {
             volume("/Volumes/USB", "USB") { $0.isRemovable = true; $0.availableCapacity = 42 },
             volume("/Volumes/Share", "Share") { $0.isLocal = false },
         ])
-        #expect(items.map(\.isEjectable) == [false, false, true])
+        #expect(items.map(\.isEjectable) == [false, true, true])
         #expect(items.map(\.symbolName) == ["internaldrive", "network", "externaldrive"])
         #expect(items.last?.availableCapacity == 42)
     }
