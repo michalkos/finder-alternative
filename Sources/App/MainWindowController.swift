@@ -426,6 +426,14 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         sidebarStore.setOnScreen(window.occlusionState.contains(.visible))
     }
 
+    /// Catches up with changes FSEvents misses on network volumes (made by other computers).
+    func windowDidBecomeKey(_ notification: Notification) {
+        let workspace = workspaceState
+        for pane in workspace.layout == .dual ? [workspace.left, workspace.right] : [workspace.left] {
+            pane.reloadIfOnNetworkVolume()
+        }
+    }
+
     func windowDidMove(_ notification: Notification) { windowFrameDidChange() }
     func windowDidResize(_ notification: Notification) { windowFrameDidChange() }
 

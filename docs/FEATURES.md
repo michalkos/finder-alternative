@@ -24,7 +24,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Going up selects the folder you came from; Back/Forward restore the selection you left.
 - Type-to-select by name prefix, ↑/↓, ⌘A select all.
 - Expandable folders (list outline): click a folder's triangle, or press →, to show its contents indented below it, at any depth; ← collapses (or, on a row inside, selects its folder); ⌥-click or ⌥→ expands every level below. Selection can span levels and every action works on nested items. Expanded folders update live; everything collapses when you navigate away (coming back, a nested selection selects its top-level folder). Not in search or tag views.
-- Live updates: the list (and any expanded folder) reloads when the folder changes on disk, keeping selection. If the folder is deleted or its volume ejected, the pane moves to the nearest existing parent.
+- Live updates: the list (and any expanded folder) reloads when the folder changes on disk, keeping selection. On network volumes, where macOS doesn't report other computers' changes, it also reloads whenever the window becomes active. If the folder is deleted or its volume ejected, the pane moves to the nearest existing parent.
 - Quick Look: Space or ⌘Y; arrow keys move through the list (or icons) while the panel is open.
 - Show hidden files per pane (⇧⌘., View menu, toolbar); hidden items are drawn dimmed.
 - Inline filter per pane (⌘F): instant, case- and diacritic-insensitive name filter (top-level names only); Esc clears. Text starting with `/` is a case-insensitive regex (closing `/` optional; invalid patterns turn red).

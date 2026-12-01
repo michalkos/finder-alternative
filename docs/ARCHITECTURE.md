@@ -156,7 +156,9 @@ Swift 6 strict concurrency (`SWIFT_STRICT_CONCURRENCY: complete`). Everything UI
 - **Watching.** `DirectoryWatcher` wraps one recursive FSEvents stream per pane (latency 0.15s,
   delivered on the main queue) covering the folder and its expanded subfolders, and reports the set of
   folders whose direct contents changed. Unmounts, root changes and must-scan events report every
-  watched folder; a pane whose folder vanished walks up to the nearest existing ancestor.
+  watched folder; a pane whose folder vanished walks up to the nearest existing ancestor. FSEvents misses
+  other computers' changes on network volumes, so `MainWindowController` also has the shown panes reload
+  their folder when the window becomes key (`PaneState.reloadIfOnNetworkVolume`).
 - **Live-reload coalescing.** While a listing of the folder is in flight, further change events only
   mark it pending (`pendingLiveReloads`); when the listing lands, one more reload runs. Expanded
   folders do the same per folder (`childLoads`). A burst of events therefore costs at most one extra

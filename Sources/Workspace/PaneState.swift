@@ -42,8 +42,9 @@ extension PaneSnapshot {
 ///
 /// Every navigation cancels the in-flight load and starts a new one; results from a superseded
 /// load are dropped. `items` keeps showing the previous location until the new load lands (no flash).
-/// The current folder is watched (FSEvents) and reloaded live; if it disappears (deleted, moved,
-/// volume ejected) the pane falls back to the nearest existing ancestor. A tag location is a live
+/// The current folder is watched (FSEvents) and reloaded live (on network volumes also when the window
+/// becomes key: `reloadIfOnNetworkVolume`); if it disappears (deleted, moved, volume ejected) the pane falls
+/// back to the nearest existing ancestor. A tag location is a live
 /// Spotlight query instead: its results update as files gain or lose the tag. A search location walks
 /// its root's tree and appends matches as they're found; its results are a snapshot (⌘R re-runs it).
 ///
@@ -316,6 +317,21 @@ final class PaneState {
         folderSizes = [:]
         calculateFolderSizes()
         reload()
+    }
+
+    /// FSEvents doesn't report changes other computers make on a network volume: the window calls this when
+    /// it becomes key, and a folder on one is listed again (with its expanded subfolders), like a live update.
+    func reloadIfOnNetworkVolume() {
+        guard isBrowsing, let url = currentURL else { return }
+        Task {
+            guard await Self.isOnNetworkVolume(url), currentURL == url else { return }
+            reload(walkUpIfMissing: true)
+        }
+    }
+
+    @concurrent
+    nonisolated private static func isOnNetworkVolume(_ url: URL) async -> Bool {
+        (try? url.resourceValues(forKeys: [.volumeIsLocalKey]).volumeIsLocal) == false
     }
 
     /// A background tab keeps its model and listing, but stops live I/O until it is selected again.
