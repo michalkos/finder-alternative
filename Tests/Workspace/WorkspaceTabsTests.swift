@@ -62,6 +62,40 @@ struct WorkspaceTabsTests {
         #expect(tabs.selected.id == first)
     }
 
+    @Test func reopeningClosedTabsRestoresTheirStateAndPositionMostRecentFirst() throws {
+        let first = tabs.selected.id
+        let folder = try dir.folder("sub")
+        tabs.add(home: dir.url, opening: .folder(folder), columns: FileListColumns())
+        tabs.selected.workspace.left.viewMode = .icons
+        let second = tabs.selected.workspace.snapshot
+        tabs.add(home: dir.url, columns: FileListColumns())
+        let third = tabs.selected.workspace.snapshot
+        #expect(!tabs.canReopenClosedTab)
+
+        tabs.closeOthers(first)
+        #expect(tabs.tabs.map(\.id) == [first])
+        tabs.reopenClosedTab(columns: FileListColumns())
+        tabs.reopenClosedTab(columns: FileListColumns())
+        #expect(!tabs.canReopenClosedTab)
+        #expect(tabs.tabs.count == 3 && tabs.tabs[0].id == first)
+        #expect(tabs.tabs[1].workspace.snapshot == second)
+        #expect(tabs.tabs[2].workspace.snapshot == third)
+        #expect(tabs.selected.id == tabs.tabs[1].id)
+    }
+
+    @Test func duplicateCopiesTheTabsHistoryAndInsertsItAfterIt() throws {
+        let original = tabs.selected
+        original.workspace.right.navigate(to: try dir.folder("sub"))
+        tabs.add(home: dir.url, columns: FileListColumns())
+
+        tabs.duplicate(original.id, columns: FileListColumns())
+        let copy = tabs.selected
+        #expect(tabs.tabs.map(\.id).prefix(2) == [original.id, copy.id])
+        #expect(copy.workspace !== original.workspace)
+        #expect(copy.workspace.snapshot == original.workspace.snapshot)
+        #expect(copy.workspace.right.backStack == [.folder(dir.url)])
+    }
+
     @Test func restoringStartsOnlySelectedTabAndRefreshesBackgroundResultsOnSelection() async throws {
         tabs.add(home: dir.url, columns: FileListColumns())
         let snapshot = tabs.snapshot

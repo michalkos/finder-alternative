@@ -3,7 +3,8 @@ import AppKit
 /// Hosts the selected split controller and keeps previously displayed controllers for their view state.
 /// With multiple tabs, a strip appears above it. Tabs share the width equally (scrolling once they'd get
 /// narrower than `TabItemView.minimumWidth`), the selected one is a raised pill, and dual-layout
-/// tabs show both folder names side by side.
+/// tabs show both folder names side by side. Right-clicking a tab offers Duplicate Tab, Close Tab,
+/// Close Other Tabs and Reopen Closed Tab.
 @MainActor
 final class WorkspaceTabsViewController: NSViewController {
     private static let stripHeight: CGFloat = 30
@@ -27,6 +28,9 @@ final class WorkspaceTabsViewController: NSViewController {
     var onAdd: (() -> Void)?
     var onSelect: ((UUID) -> Void)?
     var onClose: ((UUID) -> Void)?
+    var onDuplicate: ((UUID) -> Void)?
+    var onCloseOthers: ((UUID) -> Void)?
+    var onReopenClosed: (() -> Void)?
 
     init(tabs: WorkspaceTabs, makeWorkspace: @escaping (WorkspaceTabs.Tab) -> WorkspaceSplitViewController) {
         self.tabs = tabs
@@ -153,7 +157,8 @@ final class WorkspaceTabsViewController: NSViewController {
             existing[label.id] ?? TabItemView(
                 id: label.id,
                 select: { [weak self] in self?.onSelect?(label.id) },
-                close: { [weak self] in self?.onClose?(label.id) }
+                close: { [weak self] in self?.onClose?(label.id) },
+                menu: { [weak self] in self?.contextMenu(for: label.id) }
             )
         }
         let kept = Set(items.map(\.id))
@@ -194,6 +199,20 @@ final class WorkspaceTabsViewController: NSViewController {
     }
 
     @objc private func addTab(_ sender: NSButton) { onAdd?() }
+
+    private func contextMenu(for id: UUID) -> NSMenu {
+        let menu = NSMenu()
+        menu.autoenablesItems = false
+        menu.addItem(ActionMenuItem("Duplicate Tab") { [weak self] in self?.onDuplicate?(id) })
+        menu.addItem(.separator())
+        menu.addItem(ActionMenuItem("Close Tab") { [weak self] in self?.onClose?(id) })
+        menu.addItem(ActionMenuItem("Close Other Tabs") { [weak self] in self?.onCloseOthers?(id) })
+        menu.addItem(.separator())
+        let reopen = ActionMenuItem("Reopen Closed Tab") { [weak self] in self?.onReopenClosed?() }
+        reopen.isEnabled = tabs.canReopenClosedTab
+        menu.addItem(reopen)
+        return menu
+    }
 }
 
 /// What a tab shows: one folder name per visible pane, plus full paths for the tooltip.
@@ -236,7 +255,7 @@ private final class TabStripView: NSView {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 }
 
-/// One tab: selects on mouse down, closes via its hover × button or a middle click.
+/// One tab: selects on mouse down, closes via its hover × button or a middle click; right-click shows `menu`.
 /// Dual-layout tabs show both folder names around a thin divider; each name truncates on its own,
 /// so the shorter one stays whole when space runs out.
 @MainActor
@@ -252,6 +271,7 @@ private final class TabItemView: NSView {
     let id: UUID
     private let select: () -> Void
     private let close: () -> Void
+    private let makeMenu: () -> NSMenu?
     private let nameFields = [NSTextField(labelWithString: ""), NSTextField(labelWithString: "")]
     private let closeButton = NSButton()
     private var nameCount = 1
@@ -266,10 +286,11 @@ private final class TabItemView: NSView {
         }
     }
 
-    init(id: UUID, select: @escaping () -> Void, close: @escaping () -> Void) {
+    init(id: UUID, select: @escaping () -> Void, close: @escaping () -> Void, menu: @escaping () -> NSMenu?) {
         self.id = id
         self.select = select
         self.close = close
+        makeMenu = menu
         super.init(frame: .zero)
         for field in nameFields {
             field.lineBreakMode = .byTruncatingMiddle
@@ -411,7 +432,13 @@ private final class TabItemView: NSView {
         if event.characters == " " { select() } else { super.keyDown(with: event) }
     }
 
-    override func mouseDown(with event: NSEvent) { select() }
+    override func mouseDown(with event: NSEvent) {
+        // ⌃-click is a right-click: it shows the menu without selecting.
+        if event.modifierFlags.contains(.control) { return super.mouseDown(with: event) }
+        select()
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
     override func otherMouseUp(with event: NSEvent) {
         if event.buttonNumber == 2, canClose, bounds.contains(convert(event.locationInWindow, from: nil)) { close() }
     }

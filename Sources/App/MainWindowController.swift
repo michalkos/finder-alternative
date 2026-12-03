@@ -127,6 +127,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         tabsView.onAdd = { [weak self] in self?.newWorkspaceTab(nil) }
         tabsView.onSelect = { [weak self] id in self?.selectWorkspaceTab(id) }
         tabsView.onClose = { [weak self] id in self?.closeWorkspaceTab(id) }
+        tabsView.onDuplicate = { [weak self] id in self?.duplicateWorkspaceTab(id) }
+        tabsView.onCloseOthers = { [weak self] id in self?.closeOtherWorkspaceTabs(id) }
+        tabsView.onReopenClosed = { [weak self] in self?.reopenClosedTab(nil) }
 
         let workspaceItem = NSSplitViewItem(viewController: tabsView)
         workspaceItem.minimumThickness = 400
@@ -219,6 +222,28 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         guard window?.attachedSheet == nil, hasMultipleWorkspaceTabs else { return }
         if id == workspaceTabs.selected.id { endTabEditing() }
         workspaceTabs.close(id)
+        showWorkspaceTab()
+    }
+
+    /// ⇧⌘T: the most recently closed tab (this launch), back where it was.
+    @objc func reopenClosedTab(_ sender: Any?) {
+        guard window?.attachedSheet == nil, workspaceTabs.canReopenClosedTab else { return }
+        endTabEditing()
+        workspaceTabs.reopenClosedTab(columns: AppSettings.shared.fileListColumns)
+        showWorkspaceTab()
+    }
+
+    private func duplicateWorkspaceTab(_ id: UUID) {
+        guard window?.attachedSheet == nil else { return }
+        endTabEditing()
+        workspaceTabs.duplicate(id, columns: AppSettings.shared.fileListColumns)
+        showWorkspaceTab()
+    }
+
+    private func closeOtherWorkspaceTabs(_ id: UUID) {
+        guard window?.attachedSheet == nil else { return }
+        endTabEditing()
+        workspaceTabs.closeOthers(id)
         showWorkspaceTab()
     }
 
@@ -922,6 +947,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         let isEditingText = window?.firstResponder is NSText
         switch action {
         case #selector(newWorkspaceTab(_:)), #selector(emptyTrash(_:)), #selector(connectToServer(_:)): return window?.attachedSheet == nil
+        case #selector(reopenClosedTab(_:)): return window?.attachedSheet == nil && workspaceTabs.canReopenClosedTab
         case #selector(ejectVolume(_:)): return window?.attachedSheet == nil && volumeToEject != nil
         case #selector(nextWorkspaceTab(_:)), #selector(previousWorkspaceTab(_:)):
             return window?.attachedSheet == nil && hasMultipleWorkspaceTabs

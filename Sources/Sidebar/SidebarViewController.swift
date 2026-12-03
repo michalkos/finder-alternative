@@ -486,24 +486,6 @@ private extension NSPasteboard.PasteboardType {
     static let sidebarPin = NSPasteboard.PasteboardType("app.pairpane.sidebar-pin")
 }
 
-/// Menu item that runs a closure (context menus are rebuilt on every open).
-private final class ActionMenuItem: NSMenuItem {
-    private let handler: () -> Void
-
-    init(_ title: String, handler: @escaping () -> Void) {
-        self.handler = handler
-        super.init(title: title, action: #selector(run), keyEquivalent: "")
-        target = self
-    }
-
-    @available(*, unavailable)
-    required init(coder: NSCoder) {
-        fatalError("init(coder:) is not supported")
-    }
-
-    @objc private func run() { handler() }
-}
-
 /// Outline view that reports middle-clicks on rows (the plain `action` only fires for left clicks)
 /// and drags leaving or ending (to stop spring-loading).
 private final class SidebarOutlineView: NSOutlineView {

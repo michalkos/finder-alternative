@@ -20,6 +20,7 @@ struct WorkspaceTabsSnapshot: Codable, Equatable, Sendable {
 }
 
 /// Ordered workspace tabs. Only the selected workspace performs live filesystem browsing.
+/// Closed tabs are remembered (in memory only, most recent last) so they can be reopened.
 @Observable @MainActor
 final class WorkspaceTabs {
     struct Tab: Identifiable {
@@ -27,9 +28,19 @@ final class WorkspaceTabs {
         let workspace: WorkspaceState
     }
 
+    /// A closed tab's state and where it was in the strip.
+    private struct ClosedTab {
+        var workspace: WorkspaceSnapshot
+        var index: Int
+    }
+
+    static let closedTabLimit = 20
+
     private(set) var tabs: [Tab]
     private var selectedIndex: Int
+    private var closed: [ClosedTab] = []
     var selected: Tab { tabs[selectedIndex] }
+    var canReopenClosedTab: Bool { !closed.isEmpty }
 
     init(restoring snapshot: WorkspaceTabsSnapshot?, initial: WorkspaceSnapshot, columns: FileListColumns) {
         let first = WorkspaceTabsSnapshot.Tab(workspace: initial)
@@ -46,10 +57,19 @@ final class WorkspaceTabs {
 
     /// Inserts a tab after the selected one and selects it (see `WorkspaceSnapshot.newTab`).
     func add(home: URL, opening location: PaneLocation? = nil, columns: FileListColumns) {
-        let snapshot = selected.workspace.snapshot.newTab(home: home, opening: location)
-        let tab = Tab(id: UUID(), workspace: Self.makeWorkspace(snapshot, columns: columns, isBrowsing: false))
-        tabs.insert(tab, at: selectedIndex + 1)
-        select(at: selectedIndex + 1)
+        insert(selected.workspace.snapshot.newTab(home: home, opening: location), at: selectedIndex + 1, columns: columns)
+    }
+
+    /// Duplicate Tab: a copy of tab `id` (folders, histories, selection, layout) right after it, selected.
+    func duplicate(_ id: UUID, columns: FileListColumns) {
+        guard let index = tabs.firstIndex(where: { $0.id == id }) else { return }
+        insert(tabs[index].workspace.snapshot, at: index + 1, columns: columns)
+    }
+
+    /// ⇧⌘T: brings back the most recently closed tab where it was, selected.
+    func reopenClosedTab(columns: FileListColumns) {
+        guard let tab = closed.popLast() else { return }
+        insert(tab.workspace, at: min(tab.index, tabs.count), columns: columns)
     }
 
     func select(_ id: UUID) {
@@ -65,8 +85,23 @@ final class WorkspaceTabs {
     func close(_ id: UUID) {
         guard tabs.count > 1, let index = tabs.firstIndex(where: { $0.id == id }) else { return }
         if index == selectedIndex { select(at: index + 1 < tabs.count ? index + 1 : index - 1) }
+        closed.append(ClosedTab(workspace: tabs[index].workspace.snapshot, index: index))
+        if closed.count > Self.closedTabLimit { closed.removeFirst() }
         tabs.remove(at: index)
         if index < selectedIndex { selectedIndex -= 1 }
+    }
+
+    /// Close Other Tabs: selects tab `id` and closes the rest (each can be reopened, the rightmost first).
+    func closeOthers(_ id: UUID) {
+        guard tabs.contains(where: { $0.id == id }) else { return }
+        select(id)
+        for tab in tabs where tab.id != id { close(tab.id) }
+    }
+
+    private func insert(_ snapshot: WorkspaceSnapshot, at index: Int, columns: FileListColumns) {
+        tabs.insert(Tab(id: UUID(), workspace: Self.makeWorkspace(snapshot, columns: columns, isBrowsing: false)), at: index)
+        if index <= selectedIndex { selectedIndex += 1 }
+        select(at: index)
     }
 
     private func select(at index: Int) {

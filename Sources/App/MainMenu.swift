@@ -29,6 +29,7 @@ enum MainMenu {
         let openWithItem = NSMenuItem(title: OpenWithMenu.itemTitle, action: nil, keyEquivalent: "")
         let fileMenu = FileMenu(openWithItem: openWithItem)
         fileMenu.addItem(withTitle: "New Tab", action: #selector(MainWindowController.newWorkspaceTab(_:)), keyEquivalent: "t")
+        fileMenu.addItem(withTitle: "Reopen Closed Tab", action: #selector(MainWindowController.reopenClosedTab(_:)), keyEquivalent: "T")
         fileMenu.addItem(.separator())
         fileMenu.addItem(withTitle: "New Folder", action: #selector(MainWindowController.newFolder(_:)), keyEquivalent: "N")
         fileMenu.addItem(withTitle: "New File", action: #selector(MainWindowController.newFile(_:)), keyEquivalent: "n")

@@ -15,7 +15,7 @@ One app target, no frameworks. Folders under `Sources/` are modules by conventio
 | `FileEngine/` | Filesystem I/O, no UI | `DirectoryLoader`, `DirectoryWatcher`, `SpotlightQuery`, `FileOperationQueue` / `FileOperationRunner`, `FileItem`, `FileInfo`, `Archive`, `Trash` (Trash folders, Put Back records, Empty Trash's list), `DSStore` (`.DS_Store` reader), `ServerConnection` (Connect to Server: NetFS mounts, recent servers) |
 | `Session/` | Save and restore the session | `SessionSnapshot`, `SessionStore`, `SessionRestore` |
 | `Settings/` | Preferences and the Settings window | `AppSettings`, `SettingsWindowController`, `DefaultFileViewer`, `ExternalApp` |
-| `Shared/` | Small helpers used by several modules | `FileDrop`, `SpringLoader`, `releaseInBackground` |
+| `Shared/` | Small helpers used by several modules | `FileDrop`, `SpringLoader`, `ActionMenuItem`, `releaseInBackground` |
 
 `Tests/` mirrors this layout (Swift Testing). `Tests/Perf/PerfHarnessTests.swift` is an opt-in timing
 harness, run through `scripts/perf-harness.sh`.
@@ -46,7 +46,8 @@ All models are `@Observable @MainActor` classes. Views read them and write back 
 else holds pane state.
 
 - **`WorkspaceTabs`** holds the ordered tabs, each a `WorkspaceState`. Only the selected tab's
-  workspace is browsing (watching and loading live); the others are idle until selected.
+  workspace is browsing (watching and loading live); the others are idle until selected. Closed
+  tabs are kept as `WorkspaceSnapshot`s in memory (not in the session) for Reopen Closed Tab.
 - **`WorkspaceState`** is the single source of pane state: `left` and `right` `PaneState`, `layout`
   (single/dual), `activeSide`, `splitRatio`. Both panes live as long as the workspace; collapsing the
   right pane only hides it. The active pane follows keyboard focus.
