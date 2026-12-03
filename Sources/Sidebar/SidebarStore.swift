@@ -355,7 +355,7 @@ final class SidebarStore {
             (SidebarItem(location: .folder(inHome("Documents")), title: "Documents", symbolName: "doc"), false),
             (SidebarItem(location: .folder(inHome("Developer")), title: "Developer", symbolName: "hammer"), true),
             (SidebarItem(location: .folder(inHome("Downloads")), title: "Downloads", symbolName: "arrow.down.circle"), false),
-            (SidebarItem(location: .folder(URL(filePath: "/Applications", directoryHint: .isDirectory)), title: "Applications", symbolName: "app.dashed"), false),
+            (SidebarItem(location: .folder(URL(filePath: "/Applications", directoryHint: .isDirectory)), title: "Applications", symbolName: "app.grid"), false),
             (SidebarItem(location: .folder(iCloudDrive), title: "iCloud Drive", symbolName: "icloud"), true),
             (SidebarItem(location: .folder(inHome(".Trash")), title: "Trash", symbolName: "trash"), false),
         ]
