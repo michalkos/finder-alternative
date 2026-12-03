@@ -13,8 +13,11 @@ struct PaneHeaderView: View {
     let side: PaneSide
     /// Runs the file operations of drops onto breadcrumb segments.
     let performOperation: (FileOperation) -> Void
-    /// Breadcrumb segment a file drag is over (highlighted).
-    @State private var dropTarget: URL?
+    /// Breadcrumb segments' frames, and the one a file drag is over (highlighted); drops are handled by
+    /// the hosting view (`PaneHeaderHostingView`).
+    let drops = BreadcrumbDrops()
+    /// Where breadcrumb frames are measured: the header's bounds, top-left origin.
+    static let coordinateSpace = "PaneHeader"
     @State private var availableCapacity: Int64?
     /// Breadcrumb segment under the mouse; it gets top layout priority so its truncated title expands.
     @State private var hoveredCrumb: URL?
@@ -62,6 +65,7 @@ struct PaneHeaderView: View {
             guard let url = pane.currentURL else { availableCapacity = nil; return }
             availableCapacity = await PaneHeaderFormat.availableCapacity(at: url)
         }
+        .coordinateSpace(.named(Self.coordinateSpace))
     }
 
     /// Folder icon, then `folder` and its ancestors as buttons (root first, or the home folder when
@@ -83,9 +87,13 @@ struct PaneHeaderView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .layoutPriority(hoveredCrumb == url ? 2 : isCurrent ? 1 : 0)
-                .padding(.horizontal, 2)
-                .background(dropTarget == url ? Color.accentColor.opacity(0.25) : .clear, in: .rect(cornerRadius: 4))
-                .onDrop(of: [.fileURL], delegate: BreadcrumbDrop(folder: url, target: $dropTarget, perform: performOperation))
+                .background {
+                    RoundedRectangle(cornerRadius: 4)
+                        .fill(drops.target == url ? Color.accentColor.opacity(0.25) : .clear)
+                        .padding(.horizontal, -2)
+                }
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named(Self.coordinateSpace)) } action: { drops.frames[url] = $0 }
+                .onDisappear { drops.frames[url] = nil }
                 .onHover { hovering in
                     withAnimation(.easeOut(duration: 0.2)) {
                         if hovering { hoveredCrumb = url } else if hoveredCrumb == url { hoveredCrumb = nil }
@@ -108,37 +116,62 @@ struct PaneHeaderView: View {
     }
 }
 
-/// A drop onto a breadcrumb segment moves or copies the dragged files into its folder, by `FileDrop.transfer`.
-/// SwiftUI's drop info doesn't carry the source's allowed operations, so they're read off the keys like
-/// the source would set them (⌘ forces a move, ⌥ a copy) and the files off the drag pasteboard. File
-/// promises (Mail, Photos…) aren't taken here.
-private struct BreadcrumbDrop: DropDelegate {
-    let folder: URL
-    @Binding var target: URL?
-    let perform: (FileOperation) -> Void
+/// Breadcrumb segments as drop targets: `PaneHeaderView` reports where each segment is, and
+/// `PaneHeaderHostingView` handles drags over them and sets `target`, which the view highlights.
+@Observable @MainActor
+final class BreadcrumbDrops {
+    /// Each segment's folder → its frame in `PaneHeaderView.coordinateSpace`.
+    @ObservationIgnored var frames: [URL: CGRect] = [:]
+    /// The segment a file drag would drop into.
+    var target: URL?
 
-    private func transfer() -> (sources: [URL], transfer: FileDrop.Transfer)? {
-        let sources = FileDrop.fileURLs(on: NSPasteboard(name: .drag))
-        let modifiers = NSEvent.modifierFlags
-        let transfer = FileDrop.transfer(
-            sources, into: folder, allowed: modifiers.contains(.command) ? .generic : [.copy, .move, .generic],
-            optionHeld: modifiers.contains(.option), isSameVolume: FileOperationRunner.isSameVolume
-        )
-        return transfer.map { (sources, $0) }
+    func folder(at point: CGPoint) -> URL? {
+        frames.first { $0.value.contains(point) }?.key
+    }
+}
+
+/// Hosts `PaneHeaderView` and takes file drags onto its breadcrumb segments (`BreadcrumbDrops`) in AppKit,
+/// where the drag's source operations are known (SwiftUI's drop info lacks them): files move or copy into
+/// the segment's folder by `FileDrop.transfer`, like drops on list rows. File promises aren't taken here.
+final class PaneHeaderHostingView: NSHostingView<PaneHeaderView> {
+    required init(rootView: PaneHeaderView) {
+        super.init(rootView: rootView)
+        registerForDraggedTypes([.fileURL])
     }
 
-    func validateDrop(info: DropInfo) -> Bool { transfer() != nil }
-    func dropEntered(info: DropInfo) { target = folder }
-    func dropExited(info: DropInfo) { if target == folder { target = nil } }
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not supported") }
 
-    func dropUpdated(info: DropInfo) -> DropProposal? {
-        DropProposal(operation: transfer().map { $0.transfer == .copy ? .copy : .move } ?? .forbidden)
+    private var drops: BreadcrumbDrops { rootView.drops }
+
+    /// The drop `sender` would make here: its files, the segment's folder and the transfer, or nil.
+    private func drop(_ sender: any NSDraggingInfo) -> (sources: [URL], folder: URL, transfer: FileDrop.Transfer)? {
+        let point = convert(sender.draggingLocation, from: nil)
+        let sources = FileDrop.fileURLs(on: sender.draggingPasteboard)
+        guard let folder = drops.folder(at: CGPoint(x: point.x, y: isFlipped ? point.y : bounds.height - point.y)),
+              let transfer = FileDrop.transfer(
+                  sources, into: folder, allowed: sender.draggingSourceOperationMask,
+                  optionHeld: NSEvent.modifierFlags.contains(.option), isSameVolume: FileOperationRunner.isSameVolume
+              ) else { return nil }
+        return (sources, folder, transfer)
     }
 
-    func performDrop(info: DropInfo) -> Bool {
-        target = nil
-        guard let (sources, transfer) = transfer() else { return false }
-        perform(transfer.operation(sources, into: folder))
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation { draggingUpdated(sender) }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        let drop = drop(sender)
+        if drops.target != drop?.folder { drops.target = drop?.folder }
+        return drop?.transfer.dragOperation(allowed: sender.draggingSourceOperationMask) ?? []
+    }
+
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { drops.target = nil }
+    // No `super` call: NSView doesn't implement this optional method.
+    override func draggingEnded(_ sender: any NSDraggingInfo) { drops.target = nil }
+
+    override func performDragOperation(_ sender: any NSDraggingInfo) -> Bool {
+        drops.target = nil
+        guard let drop = drop(sender) else { return false }
+        rootView.performOperation(drop.transfer.operation(drop.sources, into: drop.folder))
         return true
     }
 }
