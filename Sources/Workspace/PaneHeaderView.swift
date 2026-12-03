@@ -71,9 +71,7 @@ struct PaneHeaderView: View {
     /// Folder icon, then `folder` and its ancestors as buttons (root first, or the home folder when
     /// inside it). The hovered segment shows its full title, squeezing the others.
     @ViewBuilder private func breadcrumb(_ folder: URL) -> some View {
-        Image(nsImage: NSWorkspace.shared.icon(forFile: folder.path))
-            .resizable()
-            .frame(width: 16, height: 16)
+        FolderIcon(url: folder)
         let crumbs = PaneHeaderFormat.ancestors(of: folder)
         ForEach(crumbs, id: \.self) { url in
             let isCurrent = url.path == folder.path
@@ -113,6 +111,19 @@ struct PaneHeaderView: View {
         )
         guard case .search = pane.location else { return summary }
         return PaneHeaderFormat.searchSummary(summary, itemCount: pane.items.count, isSearching: pane.isSearching)
+    }
+}
+
+/// A folder's Finder icon at 16 pt. Its own view so the icon is fetched only when `url` changes:
+/// `NSWorkspace.icon(forFile:)` returns a new image each call, which SwiftUI would cross-fade on every
+/// header re-render (e.g. the breadcrumb hover animation), making the icon flash.
+private struct FolderIcon: View {
+    let url: URL
+
+    var body: some View {
+        Image(nsImage: NSWorkspace.shared.icon(forFile: url.path))
+            .resizable()
+            .frame(width: 16, height: 16)
     }
 }
 
