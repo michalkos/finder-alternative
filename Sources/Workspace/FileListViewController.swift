@@ -399,8 +399,17 @@ final class FileListViewController: NSViewController, FileBrowser, NSOutlineView
         return cell
     }
 
+    /// Date columns, as in Finder: "Today at 21:15", "Yesterday at 9:02", otherwise "Dec 1, 2026 at 21:15".
+    private static let dateFormatter: DateFormatter = {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        formatter.doesRelativeDateFormatting = true
+        return formatter
+    }()
+
     private static func format(_ date: Date?) -> String {
-        date?.formatted(date: .abbreviated, time: .shortened) ?? "--"
+        date.map(dateFormatter.string(from:)) ?? "--"
     }
 
     /// Name stays first and Where last; the columns in between can be dragged anywhere among themselves.
