@@ -86,6 +86,7 @@ final class PaneState {
     var selection: Set<URL> = []
     var sort: FileSortDescriptor {
         didSet {
+            guard !isSwapping else { return }
             releaseInBackground(lastUpdate)
             lastUpdate = nil
             items = items.sorted(by: sort)
@@ -93,13 +94,13 @@ final class PaneState {
         }
     }
     var showHidden: Bool {
-        didSet { if showHidden != oldValue { reload() } }
+        didSet { if showHidden != oldValue, !isSwapping { reload() } }
     }
     /// List or icons, per pane. Icons show `visibleItems` only, so switching to them collapses expanded
     /// folders; a selection inside one selects that folder.
     var viewMode: PaneViewMode {
         didSet {
-            guard viewMode == .icons, !expanded.isEmpty else { return }
+            guard viewMode == .icons, !expanded.isEmpty, !isSwapping else { return }
             selection = Self.listedAncestors(of: selection, in: items)
             collapseAll()
             trimSelection()
@@ -178,6 +179,8 @@ final class PaneState {
     /// Set by `show` (and the initial load) until the listing lands: the pending selection (Back/Forward,
     /// relaunch) may hold items inside folders that were expanded then, and selects those folders instead.
     @ObservationIgnored private var selectsCollapsedAncestors = true
+    /// Set while `swapContents` trades settings: their didSets' re-sort, reload and collapse are left to its `show`.
+    @ObservationIgnored private var isSwapping = false
 
     init(
         location: PaneLocation,
@@ -274,6 +277,15 @@ final class PaneState {
     /// lands; expanded folders and the filter reset, as on navigation.
     func swapContents(with other: PaneState) {
         guard other !== self else { return }
+        // Captured first: `show` restores them (items inside expanded folders select their top-level folder).
+        let (location, selection) = (self.location, self.selection)
+        let (otherLocation, otherSelection) = (other.location, other.selection)
+        isSwapping = true
+        other.isSwapping = true
+        defer {
+            isSwapping = false
+            other.isSwapping = false
+        }
         swap(&back, &other.back)
         swap(&forward, &other.forward)
         for pane in [self, other] {
@@ -286,9 +298,11 @@ final class PaneState {
         swap(&sort, &other.sort)
         swap(&viewMode, &other.viewMode)
         swap(&showHidden, &other.showHidden)
-        let (location, selection) = (self.location, self.selection)
-        show(other.location, selecting: other.selection)
+        show(otherLocation, selecting: otherSelection)
         other.show(location, selecting: selection)
+        // `show` stopped the sizing, and the reload won't restart it: it lands the listing already shown.
+        calculateFolderSizes()
+        other.calculateFolderSizes()
     }
 
     /// Navigates to the parent folder (a normal history entry, like Finder's ⌘↑). No-op at `/`.
@@ -613,7 +627,8 @@ final class PaneState {
         unsizedFolders = folders.reversed().filter { folderSizes[$0] == nil && $0 != measuredFolder }
         guard sizeTask == nil, !unsizedFolders.isEmpty else { return }
         sizeTask = Task { [weak self] in
-            while let folder = self?.unsizedFolders.popLast() {
+            // A task stopped before it first ran must leave the queue to the one that replaced it.
+            while !Task.isCancelled, let folder = self?.unsizedFolders.popLast() {
                 self?.measuredFolder = folder
                 let size = try? await FileInfo.folderSize(of: folder.url)
                 guard let self, !Task.isCancelled else { return } // stopped: a newer task may be running

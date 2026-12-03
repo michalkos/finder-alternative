@@ -89,6 +89,34 @@ struct WorkspaceStateTests {
         #expect(left.loadError == nil && right.loadError == nil)
     }
 
+    @Test func swapPanesKeepsSelectionsInsideExpandedFoldersAndKeepsSizingFolders() async throws {
+        try dir.file("a/x/child.txt", contents: "12")
+        try dir.file("b/sub/f.txt", contents: "1234")
+        workspace.setLayout(.dual)
+        let (left, right) = (workspace.left, workspace.right)
+        left.reload()
+        right.reload()
+        await left.waitForLoads()
+        await right.waitForLoads()
+        let x = try #require(left.items.first { $0.name == "x" }).url
+        left.expand(x)
+        await left.waitForLoads()
+        left.selection = [try #require(left.expanded[x]?.first).url]
+        right.viewMode = .icons // the left pane turns to icons with a folder expanded
+        left.calculatesFolderSizes = true
+        right.calculatesFolderSizes = true
+
+        workspace.swapPanes() // while both are still sizing
+        await left.waitForLoads()
+        await right.waitForLoads()
+        await left.sizeTask?.value
+        await right.sizeTask?.value
+        #expect(right.selection.map(\.lastPathComponent) == ["x"])
+        #expect(left.viewMode == .icons && left.expanded.isEmpty)
+        #expect(right.folderSizes.map { [$0.key.name: $0.value] } == [["x": 2]])
+        #expect(left.folderSizes.map { [$0.key.name: $0.value] } == [["sub": 4]])
+    }
+
     @Test func openInInactivePaneExpandsAndKeepsFocus() {
         workspace.openInInactivePane(.folder(c))
         #expect(workspace.layout == .dual)
