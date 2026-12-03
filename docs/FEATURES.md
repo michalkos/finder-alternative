@@ -35,6 +35,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 ## Dual-pane actions
 - Copy / Move selection to the other pane (F5 / F6, toolbar).
 - Match Other Pane to This Folder (⇧⌘M).
+- Swap Panes (Go menu, ⌘U): the two panes trade folders, back/forward history, selection, sort, hidden-files setting and view. Focus stays on the same side.
 - Open a folder in the other pane (context menu, ⌥-click or middle-click in the sidebar).
 
 ## File operations

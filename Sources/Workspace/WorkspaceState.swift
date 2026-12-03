@@ -112,6 +112,13 @@ final class WorkspaceState {
         inactivePane.navigate(to: activePane.location)
     }
 
+    /// Swap Panes (dual layout only): the panes trade folders, histories, selection and view settings.
+    /// The active side stays, so focus stays where it was in the window.
+    func swapPanes() {
+        guard layout == .dual else { return }
+        left.swapContents(with: right)
+    }
+
     /// Opens `location` in the inactive pane, expanding to dual layout first if needed. Focus stays put.
     func openInInactivePane(_ location: PaneLocation) {
         setLayout(.dual)

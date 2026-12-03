@@ -269,6 +269,28 @@ final class PaneState {
         show(next.location, selecting: next.selection)
     }
 
+    /// Swap Panes: trades location, history (with its saved selections), selection, sort, hidden-files setting
+    /// and view mode with `other`. Each pane shows the other's listing (and folder sizes) until its own reload
+    /// lands; expanded folders and the filter reset, as on navigation.
+    func swapContents(with other: PaneState) {
+        guard other !== self else { return }
+        swap(&back, &other.back)
+        swap(&forward, &other.forward)
+        for pane in [self, other] {
+            releaseInBackground(pane.lastUpdate)
+            pane.lastUpdate = nil
+        }
+        swap(&folderSizes, &other.folderSizes) // before `items`, whose didSet drops the sizes of unlisted folders
+        swap(&items, &other.items)
+        swap(&loadError, &other.loadError)
+        swap(&sort, &other.sort)
+        swap(&viewMode, &other.viewMode)
+        swap(&showHidden, &other.showHidden)
+        let (location, selection) = (self.location, self.selection)
+        show(other.location, selecting: other.selection)
+        other.show(location, selecting: selection)
+    }
+
     /// Navigates to the parent folder (a normal history entry, like Finder's ⌘↑). No-op at `/`.
     func goUp() {
         guard canGoUp, let currentURL else { return }

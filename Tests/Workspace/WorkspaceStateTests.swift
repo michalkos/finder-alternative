@@ -64,6 +64,31 @@ struct WorkspaceStateTests {
         #expect(workspace.activeSide == .right)
     }
 
+    @Test func swapPanesTradesLocationsHistoriesAndSettingsOnlyInDual() async {
+        workspace.left.navigate(to: c)
+        workspace.left.sort = FileSortDescriptor(key: .size, ascending: false)
+        workspace.right.viewMode = .icons
+        workspace.right.showHidden = true
+        workspace.swapPanes()
+        #expect(workspace.left.currentURL?.path == c.path)
+
+        workspace.setLayout(.dual)
+        workspace.activate(.right)
+        workspace.swapPanes()
+        let (left, right) = (workspace.left, workspace.right)
+        #expect(left.currentURL?.path == b.path && left.backStack.isEmpty)
+        #expect(left.viewMode == .icons && left.showHidden && left.sort == FileSortDescriptor())
+        #expect(right.currentURL?.path == c.path && right.backStack == [.folder(a)])
+        #expect(right.viewMode == .list && !right.showHidden && right.sort == FileSortDescriptor(key: .size, ascending: false))
+        #expect(workspace.activeSide == .right)
+
+        right.goBack()
+        #expect(right.currentURL?.path == a.path)
+        await left.waitForLoads()
+        await right.waitForLoads()
+        #expect(left.loadError == nil && right.loadError == nil)
+    }
+
     @Test func openInInactivePaneExpandsAndKeepsFocus() {
         workspace.openInInactivePane(.folder(c))
         #expect(workspace.layout == .dual)

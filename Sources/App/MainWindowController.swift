@@ -656,6 +656,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     @objc func toggleDualPane(_ sender: Any?) { workspaceState.toggleLayout() }
     @objc func switchPane(_ sender: Any?) { workspace.switchPane() }
     @objc func matchOtherPane(_ sender: Any?) { workspaceState.matchInactivePaneToActive() }
+    @objc func swapPanes(_ sender: Any?) { workspaceState.swapPanes() }
     /// ⇧⌘. / toolbar: shows or hides dotfiles and hidden items in the active pane (saved per pane).
     @objc func toggleHiddenFiles(_ sender: Any?) { workspaceState.activePane.showHidden.toggle() }
     /// View ▸ Calculate All Sizes: a setting for every pane.
@@ -916,7 +917,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         case #selector(goForward(_:)): return pane.canGoForward
         case #selector(goToEnclosingFolder(_:)): return pane.canGoUp
         case #selector(switchPane(_:)): return isDual && !isEditingText
-        case #selector(matchOtherPane(_:)): return isDual
+        case #selector(matchOtherPane(_:)), #selector(swapPanes(_:)): return isDual
         case #selector(copyToOtherPane(_:)), #selector(moveToOtherPane(_:)):
             return isDual && hasSelection && !isEditingText && workspaceState.inactivePane.currentURL != nil
                 && !workspaceState.inactivePane.isTrash

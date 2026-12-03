@@ -132,6 +132,7 @@ enum MainMenu {
         goMenu.addItem(withTitle: "Switch to Other Pane", action: #selector(MainWindowController.switchPane(_:)), keyEquivalent: "\t")
             .keyEquivalentModifierMask = []
         goMenu.addItem(withTitle: "Match Other Pane to This Folder", action: #selector(MainWindowController.matchOtherPane(_:)), keyEquivalent: "M")
+        goMenu.addItem(withTitle: "Swap Panes", action: #selector(MainWindowController.swapPanes(_:)), keyEquivalent: "u")
         goMenu.addItem(.separator())
         goMenu.addItem(withTitle: "Connect to Server…", action: #selector(MainWindowController.connectToServer(_:)), keyEquivalent: "k")
         mainMenu.addItem(submenuItem(goMenu))
