@@ -4,7 +4,8 @@ import AppKit
 /// With multiple tabs, a strip appears above it. Tabs share the width equally (scrolling once they'd get
 /// narrower than `TabItemView.minimumWidth`), the selected one is a raised pill, and dual-layout
 /// tabs show both folder names side by side. Dragging a tab sideways reorders the tabs (it follows the
-/// pointer, the others make room). Right-clicking a tab offers Duplicate Tab, Close Tab, Close Other Tabs
+/// pointer, the others make room). Hovering a file drag over a tab selects it after the spring-loading delay,
+/// so the drag can end in that tab's panes. Right-clicking a tab offers Duplicate Tab, Close Tab, Close Other Tabs
 /// and Reopen Closed Tab.
 @MainActor
 final class WorkspaceTabsViewController: NSViewController {
@@ -24,6 +25,9 @@ final class WorkspaceTabsViewController: NSViewController {
     private var lastRevealedTab: (id: UUID, frame: NSRect, viewportWidth: CGFloat)?
     /// The tab being dragged: its frame's x when the drag started, and the pointer's travel since.
     private var draggedTab: (id: UUID, startX: CGFloat, translation: CGFloat)?
+    private let springLoader = SpringLoader()
+    /// The tab a file drag is over, if any.
+    private var springTab: UUID?
     private var controllers: [UUID: WorkspaceSplitViewController] = [:]
     private var displayedID: UUID?
     private var stripObservation: Task<Void, Never>?
@@ -162,7 +166,8 @@ final class WorkspaceTabsViewController: NSViewController {
                 select: { [weak self] in self?.onSelect?(label.id) },
                 close: { [weak self] in self?.onClose?(label.id) },
                 menu: { [weak self] in self?.contextMenu(for: label.id) },
-                drag: { [weak self] translation in self?.dragTab(label.id, translation: translation) }
+                drag: { [weak self] translation in self?.dragTab(label.id, translation: translation) },
+                fileDragHover: { [weak self] hovering in self?.fileDragHover(over: label.id, hovering) }
             )
         }
         let kept = Set(items.map(\.id))
@@ -238,6 +243,17 @@ final class WorkspaceTabsViewController: NSViewController {
         if labels.map(\.id) != tabItems.map(\.id) { updateStrip(labels) } else { layoutTabs() }
     }
 
+    /// A file drag entered (`hovering`) or left tab `id`: spring-loads it (selects it after the delay).
+    private func fileDragHover(over id: UUID, _ hovering: Bool) {
+        if hovering {
+            springTab = id
+            springLoader.hover(id) { [weak self] in self?.onSelect?($0) }
+        } else if springTab == id {
+            springTab = nil
+            springLoader.cancel()
+        }
+    }
+
     private func contextMenu(for id: UUID) -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
@@ -295,6 +311,7 @@ private final class TabStripView: NSView {
 
 /// One tab: selects on mouse down, closes via its hover × button or a middle click; right-click shows `menu`.
 /// Dragging it sideways (past a few points) reports the pointer's travel to `drag`, then nil on release.
+/// File drags entering and leaving it are reported to `fileDragHover` (it accepts no drop itself).
 /// Dual-layout tabs show both folder names around a thin divider; each name truncates on its own,
 /// so the shorter one stays whole when space runs out.
 @MainActor
@@ -312,6 +329,7 @@ private final class TabItemView: NSView {
     private let close: () -> Void
     private let makeMenu: () -> NSMenu?
     private let drag: (CGFloat?) -> Void
+    private let fileDragHover: (Bool) -> Void
     /// Pointer x (in the strip) at mouse down, and whether it has moved far enough to drag.
     private var dragStartX: CGFloat?
     private var isDragging = false
@@ -331,13 +349,14 @@ private final class TabItemView: NSView {
 
     init(
         id: UUID, select: @escaping () -> Void, close: @escaping () -> Void, menu: @escaping () -> NSMenu?,
-        drag: @escaping (CGFloat?) -> Void
+        drag: @escaping (CGFloat?) -> Void, fileDragHover: @escaping (Bool) -> Void
     ) {
         self.id = id
         self.select = select
         self.close = close
         makeMenu = menu
         self.drag = drag
+        self.fileDragHover = fileDragHover
         super.init(frame: .zero)
         for field in nameFields {
             field.lineBreakMode = .byTruncatingMiddle
@@ -354,6 +373,8 @@ private final class TabItemView: NSView {
         closeButton.action = #selector(closeClicked(_:))
         closeButton.setAccessibilityElement(false) // VoiceOver closes the tab through its custom action.
         addSubview(closeButton)
+
+        registerForDraggedTypes([.fileURL] + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) })
 
         setAccessibilityElement(true)
         setAccessibilityRole(.radioButton)
@@ -501,6 +522,16 @@ private final class TabItemView: NSView {
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { makeMenu() }
+
+    override func draggingEntered(_ sender: any NSDraggingInfo) -> NSDragOperation {
+        fileDragHover(true)
+        return []
+    }
+
+    override func draggingUpdated(_ sender: any NSDraggingInfo) -> NSDragOperation { [] }
+    override func draggingExited(_ sender: (any NSDraggingInfo)?) { fileDragHover(false) }
+    // No `super` call: NSView doesn't implement this optional method.
+    override func draggingEnded(_ sender: any NSDraggingInfo) { fileDragHover(false) }
     override func otherMouseUp(with event: NSEvent) {
         if event.buttonNumber == 2, canClose, bounds.contains(convert(event.locationInWindow, from: nil)) { close() }
     }

@@ -42,7 +42,9 @@ final class PaneViewController: NSViewController {
 
     override func loadView() {
         view = NSView()
-        let header = NSHostingView(rootView: PaneHeaderView(workspace: workspace, side: side))
+        let header = NSHostingView(rootView: PaneHeaderView(workspace: workspace, side: side) { [weak self] operation in
+            self?.browser.performOperation?(operation)
+        })
         header.translatesAutoresizingMaskIntoConstraints = false
         view.addSubview(header)
         self.header = header

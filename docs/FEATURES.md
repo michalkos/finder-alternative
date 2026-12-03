@@ -63,7 +63,8 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 
 ## Drag and drop
 - Drag between panes, onto folder rows or icons (an expanded folder also takes drops over its children), and onto sidebar rows. Same volume = move, other volume or ⌥ = copy, ⌘ = move. Dropping onto the Trash (its sidebar row or a pane showing it) moves the items to the Trash.
-- Spring-loaded folders: hover a folder (list, icons or sidebar) during a drag to open it.
+- Drop onto a breadcrumb segment to move or copy items into that folder, e.g. up the hierarchy (same move/copy rules; the segment highlights).
+- Spring-loaded folders: hover a folder (list, icons or sidebar) during a drag to open it. Hovering a workspace tab switches to it.
 - Drag files out to other apps; accept drops from other apps, including file promises (Mail, Photos…).
 
 ## Sidebar

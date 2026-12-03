@@ -7,10 +7,14 @@ import SwiftUI
 /// and a summary line "N items, X available" ("M of N items" while filtering, "S of N items selected (Y)"
 /// with several selected, Y being the selected files' size, "searching…" while a search runs; the filter is
 /// typed in the toolbar's search field). In dual layout an accent-colored bar along the top
-/// marks the active pane.
+/// marks the active pane. Files dropped onto a breadcrumb segment move or copy into that folder.
 struct PaneHeaderView: View {
     let workspace: WorkspaceState
     let side: PaneSide
+    /// Runs the file operations of drops onto breadcrumb segments.
+    let performOperation: (FileOperation) -> Void
+    /// Breadcrumb segment a file drag is over (highlighted).
+    @State private var dropTarget: URL?
     @State private var availableCapacity: Int64?
     /// Breadcrumb segment under the mouse; it gets top layout priority so its truncated title expands.
     @State private var hoveredCrumb: URL?
@@ -79,6 +83,9 @@ struct PaneHeaderView: View {
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .layoutPriority(hoveredCrumb == url ? 2 : isCurrent ? 1 : 0)
+                .padding(.horizontal, 2)
+                .background(dropTarget == url ? Color.accentColor.opacity(0.25) : .clear, in: .rect(cornerRadius: 4))
+                .onDrop(of: [.fileURL], delegate: BreadcrumbDrop(folder: url, target: $dropTarget, perform: performOperation))
                 .onHover { hovering in
                     withAnimation(.easeOut(duration: 0.2)) {
                         if hovering { hoveredCrumb = url } else if hoveredCrumb == url { hoveredCrumb = nil }
@@ -98,6 +105,41 @@ struct PaneHeaderView: View {
         )
         guard case .search = pane.location else { return summary }
         return PaneHeaderFormat.searchSummary(summary, itemCount: pane.items.count, isSearching: pane.isSearching)
+    }
+}
+
+/// A drop onto a breadcrumb segment moves or copies the dragged files into its folder, by `FileDrop.transfer`.
+/// SwiftUI's drop info doesn't carry the source's allowed operations, so they're read off the keys like
+/// the source would set them (⌘ forces a move, ⌥ a copy) and the files off the drag pasteboard. File
+/// promises (Mail, Photos…) aren't taken here.
+private struct BreadcrumbDrop: DropDelegate {
+    let folder: URL
+    @Binding var target: URL?
+    let perform: (FileOperation) -> Void
+
+    private func transfer() -> (sources: [URL], transfer: FileDrop.Transfer)? {
+        let sources = FileDrop.fileURLs(on: NSPasteboard(name: .drag))
+        let modifiers = NSEvent.modifierFlags
+        let transfer = FileDrop.transfer(
+            sources, into: folder, allowed: modifiers.contains(.command) ? .generic : [.copy, .move, .generic],
+            optionHeld: modifiers.contains(.option), isSameVolume: FileOperationRunner.isSameVolume
+        )
+        return transfer.map { (sources, $0) }
+    }
+
+    func validateDrop(info: DropInfo) -> Bool { transfer() != nil }
+    func dropEntered(info: DropInfo) { target = folder }
+    func dropExited(info: DropInfo) { if target == folder { target = nil } }
+
+    func dropUpdated(info: DropInfo) -> DropProposal? {
+        DropProposal(operation: transfer().map { $0.transfer == .copy ? .copy : .move } ?? .forbidden)
+    }
+
+    func performDrop(info: DropInfo) -> Bool {
+        target = nil
+        guard let (sources, transfer) = transfer() else { return false }
+        perform(transfer.operation(sources, into: folder))
+        return true
     }
 }
 
