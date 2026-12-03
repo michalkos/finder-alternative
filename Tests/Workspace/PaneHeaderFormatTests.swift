@@ -4,8 +4,15 @@ import Testing
 
 struct PaneHeaderFormatTests {
     @Test func ancestorsAreRootFirstAndIncludeTheFolder() {
-        let paths = PaneHeaderFormat.ancestors(of: URL(filePath: "/Users/me/Documents/")).map(\.path)
+        let paths = PaneHeaderFormat.ancestors(of: URL(filePath: "/Users/me/Documents/"), home: URL(filePath: "/Users/you")).map(\.path)
         #expect(paths == ["/", "/Users", "/Users/me", "/Users/me/Documents"])
+    }
+
+    @Test func ancestorsStartAtHomeInsideIt() {
+        let home = URL(filePath: "/Users/me")
+        #expect(PaneHeaderFormat.ancestors(of: URL(filePath: "/Users/me/Downloads/"), home: home).map(\.path) == ["/Users/me", "/Users/me/Downloads"])
+        #expect(PaneHeaderFormat.ancestors(of: home, home: home).map(\.path) == ["/Users/me"])
+        #expect(PaneHeaderFormat.ancestors(of: URL(filePath: "/Users"), home: home).map(\.path) == ["/", "/Users"])
     }
 
     @Test func rootHasOnlyItself() {

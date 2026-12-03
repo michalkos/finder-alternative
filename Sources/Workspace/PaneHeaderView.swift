@@ -60,15 +60,16 @@ struct PaneHeaderView: View {
         }
     }
 
-    /// Folder icon, then `folder` and its ancestors as buttons (root first). The hovered segment
-    /// shows its full title, squeezing the others.
+    /// Folder icon, then `folder` and its ancestors as buttons (root first, or the home folder when
+    /// inside it). The hovered segment shows its full title, squeezing the others.
     @ViewBuilder private func breadcrumb(_ folder: URL) -> some View {
         Image(nsImage: NSWorkspace.shared.icon(forFile: folder.path))
             .resizable()
             .frame(width: 16, height: 16)
-        ForEach(PaneHeaderFormat.ancestors(of: folder), id: \.self) { url in
+        let crumbs = PaneHeaderFormat.ancestors(of: folder)
+        ForEach(crumbs, id: \.self) { url in
             let isCurrent = url.path == folder.path
-            if url.path != "/" {
+            if url != crumbs.first {
                 Image(systemName: "chevron.compact.right").foregroundStyle(.tertiary)
             }
             Button(FileManager.default.displayName(atPath: url.path)) { pane.navigate(to: url) }
@@ -102,10 +103,12 @@ struct PaneHeaderView: View {
 
 /// Pure formatting/path logic behind `PaneHeaderView`.
 enum PaneHeaderFormat {
-    /// `url` and all its ancestors, root first: `/Users/me` → `[/, /Users, /Users/me]`.
-    static func ancestors(of url: URL) -> [URL] {
+    /// `url` and all its ancestors, root first: `/var/log` → `[/, /var, /var/log]`. Inside `home` the chain
+    /// starts there instead: `/Users/me/Documents` → `[/Users/me, /Users/me/Documents]`.
+    static func ancestors(of url: URL, home: URL = FileManager.default.homeDirectoryForCurrentUser) -> [URL] {
+        let homePath = home.standardizedFileURL.path
         var chain = [url.standardizedFileURL]
-        while let last = chain.last, last.path != "/" {
+        while let last = chain.last, last.path != "/", last.path != homePath {
             chain.append(last.deletingLastPathComponent())
         }
         return chain.reversed()
