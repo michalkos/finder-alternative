@@ -91,6 +91,16 @@ final class WorkspaceTabs {
         if index < selectedIndex { selectedIndex -= 1 }
     }
 
+    /// Drag-reordering: moves tab `id` to `index` (clamped); the selection stays on the same tab.
+    func move(_ id: UUID, to index: Int) {
+        guard let from = tabs.firstIndex(where: { $0.id == id }) else { return }
+        let to = min(max(index, 0), tabs.count - 1)
+        guard from != to else { return }
+        let selectedID = selected.id
+        tabs.insert(tabs.remove(at: from), at: to)
+        selectedIndex = tabs.firstIndex { $0.id == selectedID } ?? 0
+    }
+
     /// Close Other Tabs: selects tab `id` and closes the rest (each can be reopened, the rightmost first).
     func closeOthers(_ id: UUID) {
         guard tabs.contains(where: { $0.id == id }) else { return }

@@ -83,6 +83,22 @@ struct WorkspaceTabsTests {
         #expect(tabs.selected.id == tabs.tabs[1].id)
     }
 
+    @Test func movingATabReordersThemAndKeepsTheSelection() {
+        let first = tabs.selected.id
+        tabs.add(home: dir.url, columns: FileListColumns())
+        let second = tabs.selected.id
+        tabs.add(home: dir.url, columns: FileListColumns())
+        let third = tabs.selected.id
+        tabs.select(second)
+
+        tabs.move(first, to: 5) // clamped to the end
+        #expect(tabs.tabs.map(\.id) == [second, third, first])
+        tabs.move(third, to: 0)
+        #expect(tabs.tabs.map(\.id) == [third, second, first])
+        #expect(tabs.selected.id == second)
+        #expect(tabs.snapshot.tabs.map(\.id) == [third, second, first])
+    }
+
     @Test func duplicateCopiesTheTabsHistoryAndInsertsItAfterIt() throws {
         let original = tabs.selected
         original.workspace.right.navigate(to: try dir.folder("sub"))
