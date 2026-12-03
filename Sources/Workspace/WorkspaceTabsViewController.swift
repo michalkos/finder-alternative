@@ -23,8 +23,8 @@ final class WorkspaceTabsViewController: NSViewController {
     private var tabBarHeight: NSLayoutConstraint?
     private var tabItems: [TabItemView] = []
     private var lastRevealedTab: (id: UUID, frame: NSRect, viewportWidth: CGFloat)?
-    /// The tab being dragged: its frame's x when the drag started, and the pointer's travel since.
-    private var draggedTab: (id: UUID, startX: CGFloat, translation: CGFloat)?
+    /// The tab being dragged and where its left edge should be (under the pointer, as it was grabbed).
+    private var draggedTab: (id: UUID, x: CGFloat)?
     private let springLoader = SpringLoader()
     /// The tab a file drag is over, if any.
     private var springTab: UUID?
@@ -166,7 +166,7 @@ final class WorkspaceTabsViewController: NSViewController {
                 select: { [weak self] in self?.onSelect?(label.id) },
                 close: { [weak self] in self?.onClose?(label.id) },
                 menu: { [weak self] in self?.contextMenu(for: label.id) },
-                drag: { [weak self] translation in self?.dragTab(label.id, translation: translation) },
+                drag: { [weak self] x in self?.dragTab(label.id, to: x) },
                 fileDragHover: { [weak self] hovering in self?.fileDragHover(over: label.id, hovering) }
             )
         }
@@ -175,6 +175,7 @@ final class WorkspaceTabsViewController: NSViewController {
         for item in items where item.superview == nil { tabStrip.addSubview(item) }
         if items.map(\.id) != tabItems.map(\.id) { tabStrip.setAccessibilityTabs(items) }
         tabItems = items
+        if let draggedTab, !kept.contains(draggedTab.id) { self.draggedTab = nil } // closed mid-drag
 
         let selectedID = tabs.selected.id
         for (item, label) in zip(items, labels) {
@@ -206,7 +207,7 @@ final class WorkspaceTabsViewController: NSViewController {
             for (index, item) in tabItems.enumerated() {
                 var frame = NSRect(x: slotX(index), y: 3, width: width, height: height)
                 if let draggedTab, draggedTab.id == item.id {
-                    frame.origin.x = min(max(draggedTab.startX + draggedTab.translation, Self.stripInset), contentWidth - Self.stripInset - width)
+                    frame.origin.x = min(max(draggedTab.x, Self.stripInset), contentWidth - Self.stripInset - width)
                     item.frame = frame
                 } else if animated {
                     item.animator().frame = frame
@@ -217,26 +218,30 @@ final class WorkspaceTabsViewController: NSViewController {
         }
         tabStrip.setFrameSize(NSSize(width: max(contentWidth, visibleWidth), height: Self.stripHeight))
 
-        guard draggedTab == nil, let selected = tabItems.first(where: { $0.id == tabs.selected.id }) else { return }
-        let frame = selected.frame.insetBy(dx: -Self.stripInset, dy: 0)
-        guard lastRevealedTab?.id != selected.id || lastRevealedTab?.frame != frame
+        // The selected tab's slot, not its frame, which may still be animating there.
+        guard draggedTab == nil, let index = tabItems.firstIndex(where: { $0.id == tabs.selected.id }) else { return }
+        let frame = NSRect(x: slotX(index), y: 3, width: width, height: height).insetBy(dx: -Self.stripInset, dy: 0)
+        guard lastRevealedTab?.id != tabs.selected.id || lastRevealedTab?.frame != frame
             || lastRevealedTab?.viewportWidth != visibleWidth else { return }
-        lastRevealedTab = (selected.id, frame, visibleWidth)
+        lastRevealedTab = (tabs.selected.id, frame, visibleWidth)
         tabStrip.scrollToVisible(frame)
     }
 
     @objc private func addTab(_ sender: NSButton) { onAdd?() }
 
-    /// A tab dragged by `translation` points (nil: released). Its center's slot is its new place in the order.
-    private func dragTab(_ id: UUID, translation: CGFloat?) {
-        guard let index = tabItems.firstIndex(where: { $0.id == id }) else { return }
-        guard let translation else {
+    /// A tab dragged so its left edge is at `x` (nil: released). Its center's slot is its new place in the order.
+    private func dragTab(_ id: UUID, to x: CGFloat?) {
+        guard let x else {
             draggedTab = nil
             return layoutTabs(animated: true)
         }
-        let startX = draggedTab.flatMap { $0.id == id ? $0.startX : nil } ?? slotX(index)
-        draggedTab = (id, startX, translation)
-        let center = startX + translation + tabWidth / 2
+        guard let item = tabItems.first(where: { $0.id == id }) else { return }
+        if draggedTab?.id != id {
+            for other in tabItems { other.layer?.zPosition = 0 }
+            item.layer?.zPosition = 1 // drawn above the tabs it passes over
+        }
+        draggedTab = (id, x)
+        let center = x + tabWidth / 2
         let target = Int(((center - Self.stripInset) / (tabWidth + Self.tabSpacing)).rounded(.down))
         tabs.move(id, to: target)
         let labels = tabs.tabs.map(TabLabel.init)
@@ -310,7 +315,7 @@ private final class TabStripView: NSView {
 }
 
 /// One tab: selects on mouse down, closes via its hover × button or a middle click; right-click shows `menu`.
-/// Dragging it sideways (past a few points) reports the pointer's travel to `drag`, then nil on release.
+/// Dragging it sideways (past a few points) reports to `drag` where its left edge should be, then nil on release.
 /// File drags entering and leaving it are reported to `fileDragHover` (it accepts no drop itself).
 /// Dual-layout tabs show both folder names around a thin divider; each name truncates on its own,
 /// so the shorter one stays whole when space runs out.
@@ -330,8 +335,9 @@ private final class TabItemView: NSView {
     private let makeMenu: () -> NSMenu?
     private let drag: (CGFloat?) -> Void
     private let fileDragHover: (Bool) -> Void
-    /// Pointer x (in the strip) at mouse down, and whether it has moved far enough to drag.
-    private var dragStartX: CGFloat?
+    /// Pointer x (in the strip) at mouse down and its offset from the tab's left edge, and whether it has
+    /// moved far enough to drag.
+    private var dragStart: (x: CGFloat, grabOffset: CGFloat)?
     private var isDragging = false
     private let nameFields = [NSTextField(labelWithString: ""), NSTextField(labelWithString: "")]
     private let closeButton = NSButton()
@@ -358,6 +364,7 @@ private final class TabItemView: NSView {
         self.drag = drag
         self.fileDragHover = fileDragHover
         super.init(frame: .zero)
+        wantsLayer = true // the dragged tab is raised by its layer's zPosition
         for field in nameFields {
             field.lineBreakMode = .byTruncatingMiddle
             field.maximumNumberOfLines = 1
@@ -503,21 +510,25 @@ private final class TabItemView: NSView {
     override func mouseDown(with event: NSEvent) {
         // ⌃-click is a right-click: it shows the menu without selecting.
         if event.modifierFlags.contains(.control) { return super.mouseDown(with: event) }
-        dragStartX = superview?.convert(event.locationInWindow, from: nil).x
         isDragging = false
         select()
+        // After selecting, which may scroll the strip to reveal this tab.
+        dragStart = superview.map { strip in
+            let x = strip.convert(event.locationInWindow, from: nil).x
+            return (x, x - frame.minX)
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let dragStartX, let x = superview?.convert(event.locationInWindow, from: nil).x else { return }
-        if !isDragging, abs(x - dragStartX) < 4 { return }
+        guard let dragStart, let x = superview?.convert(event.locationInWindow, from: nil).x else { return }
+        if !isDragging, abs(x - dragStart.x) < 4 { return }
         isDragging = true
-        drag(x - dragStartX)
+        drag(x - dragStart.grabOffset)
     }
 
     override func mouseUp(with event: NSEvent) {
         if isDragging { drag(nil) }
-        dragStartX = nil
+        dragStart = nil
         isDragging = false
     }
 

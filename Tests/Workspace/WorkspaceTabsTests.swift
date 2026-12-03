@@ -105,6 +105,8 @@ struct WorkspaceTabsTests {
         #expect(tabs.tabs.map(\.id) == [third, second, first])
         #expect(tabs.selected.id == second)
         #expect(tabs.snapshot.tabs.map(\.id) == [third, second, first])
+        tabs.move(first, to: -1) // clamped to the start
+        #expect(tabs.tabs.map(\.id) == [first, third, second])
     }
 
     @Test func duplicateCopiesTheTabsHistoryAndInsertsItAfterIt() throws {
