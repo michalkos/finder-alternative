@@ -27,8 +27,10 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Live updates: the list (and any expanded folder) reloads when the folder changes on disk, keeping selection. On network volumes, where macOS doesn't report other computers' changes, it also reloads whenever the window becomes active. If the folder is deleted or its volume ejected, the pane moves to the nearest existing parent.
 - Quick Look: Space or ⌘Y; arrow keys move through the list (or icons) while the panel is open.
 - Show hidden files per pane (⇧⌘., View menu, toolbar); hidden items are drawn dimmed.
-- Inline filter per pane (⌘F): instant, case- and diacritic-insensitive name filter (top-level names only); Esc clears. Text starting with `/` is a case-insensitive regex (closing `/` optional; invalid patterns turn red).
-- Recursive search (⌥⌘F or toolbar Search field): name search through the active folder and its subfolders, shallowest matches first, results stream in, shown with a path column; capped at 10,000 results. ✕/Esc returns to the folder.
+- Toolbar Search field with two scopes, picked from its magnifier menu (Filter / Search Subfolders) or by shortcut; the field shows the active pane's filter or query. Tag views only filter.
+- Filter (⌘F): instant, case- and diacritic-insensitive name filter of the active pane (top-level names only), kept per pane; Esc clears. Text starting with `/` is a case-insensitive regex (closing `/` optional; invalid patterns turn red).
+- Search Subfolders (⌥⌘F): name search through the active folder and its subfolders, shallowest matches first, results stream in, shown with a path column; capped at 10,000 results. ✕/Esc returns to the folder.
+- Switching scope keeps the typed text: filtering leaves search results for their folder, searching drops the filter.
 
 ## Dual-pane actions
 - Copy / Move selection to the other pane (F5 / F6, toolbar).

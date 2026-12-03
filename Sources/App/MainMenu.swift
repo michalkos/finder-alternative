@@ -88,7 +88,7 @@ enum MainMenu {
         editMenu.addItem(.separator())
         editMenu.addItem(withTitle: "Select All", action: #selector(NSResponder.selectAll(_:)), keyEquivalent: "a")
         editMenu.addItem(.separator())
-        // ⌘F filters the active pane's folder by name; ⌥⌘F searches it and its subfolders (toolbar field).
+        // Both focus the toolbar's search field: ⌘F to filter the active pane by name, ⌥⌘F to search its folder and subfolders.
         editMenu.addItem(withTitle: "Filter", action: #selector(MainWindowController.focusFilter(_:)), keyEquivalent: "f")
         let search = editMenu.addItem(withTitle: "Search Folder & Subfolders", action: #selector(MainWindowController.focusSearch(_:)), keyEquivalent: "f")
         search.keyEquivalentModifierMask = [.option, .command]

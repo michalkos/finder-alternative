@@ -54,11 +54,6 @@ final class WorkspaceSplitViewController: NSSplitViewController {
         paneController(side).browser.focus()
     }
 
-    /// Moves keyboard focus into the active pane's filter field.
-    func focusFilter() {
-        paneController(workspace.activeSide).focusFilter()
-    }
-
     /// Focuses the other pane (dual layout only). Returns whether it did.
     @discardableResult
     func switchPane() -> Bool {

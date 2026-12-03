@@ -33,8 +33,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     /// Connect to Server's recent addresses, most recent first; saved with the session.
     private var recentServers: [String]
     private var sidebarResizeObserver: (any NSObjectProtocol)?
-    /// Recursive search of the active pane's folder (`PaneState.search`); shows its query while it shows results.
+    /// Filters the active pane by name or searches its folder recursively (`searchScope`); shows the
+    /// active pane's filter or search query.
     private let searchItem = NSSearchToolbarItem(itemIdentifier: MainToolbar.search)
+    /// Picked from the field's magnifier menu, or by ⌘F / ⌥⌘F. Not persisted.
+    private var searchScope = SearchScope.filter
     private var pendingSearch: (pane: PaneState, query: String)?
     private var searchTask: Task<Void, Never>?
 
@@ -310,26 +313,48 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         }
     }
 
-    // MARK: Recursive search
+    // MARK: Filter & search
 
-    /// Debounces searches for the pane that received the keystrokes. The field reflects the selected
-    /// pane's query when it is idle and is disabled in tag views.
+    /// What the toolbar search field does.
+    enum SearchScope: String {
+        /// The active pane's inline name filter (`PaneState.filter`), instant.
+        case filter
+        /// A recursive search of the active pane's folder (`PaneState.search`), debounced.
+        case subfolders
+    }
+
+    /// The field reflects the active pane's filter or search query while it is idle; the magnifier menu
+    /// picks the scope. Tag views can't be searched, so there the field filters.
     private func setUpSearchField() {
         let field = searchItem.searchField
-        field.placeholderString = "Search"
         field.sendsSearchStringImmediately = true
         field.target = self
         field.action = #selector(searchFieldChanged(_:))
         field.delegate = self
+        let menu = NSMenu()
+        for (title, scope) in [("Filter", SearchScope.filter), ("Search Subfolders", .subfolders)] {
+            let item = menu.addItem(withTitle: title, action: #selector(selectSearchScope(_:)), keyEquivalent: "")
+            item.representedObject = scope.rawValue
+            item.target = self // checked through `validateMenuItem`
+        }
+        field.searchMenuTemplate = menu
+        syncSearchField()
         let tabs = workspaceTabs
         Task { [weak self] in
-            for await _ in Observations({ tabs.selected.workspace.activePane.location }) {
+            for await _ in Observations({
+                let pane = tabs.selected.workspace.activePane
+                _ = (pane.location, pane.filter)
+            }) {
                 self?.syncSearchField()
             }
         }
     }
 
     @objc private func searchFieldChanged(_ sender: NSSearchField) {
+        guard searchScope == .subfolders else {
+            workspaceState.activePane.filter = sender.stringValue
+            return
+        }
         pendingSearch = (workspaceState.activePane, sender.stringValue)
         searchTask?.cancel()
         if sender.stringValue.isEmpty || sender.currentEditor() == nil {
@@ -350,23 +375,63 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         search.pane.search(search.query)
     }
 
-    /// Leaves the field alone while it's being edited (a late update would eat keystrokes).
-    private func syncSearchField() {
-        let field = searchItem.searchField
-        guard field.currentEditor() == nil else { return }
-        let location = workspaceState.activePane.location
-        let query = if case .search(let query, _) = location { query } else { "" }
-        if field.stringValue != query { field.stringValue = query }
-        field.isEnabled = location.baseFolder != nil
+    /// Switches the field's scope, carrying its text over: the active pane leaves search results for its
+    /// folder to filter it, or drops its filter to search.
+    private func setSearchScope(_ scope: SearchScope) {
+        guard scope != searchScope else { return }
+        searchTask?.cancel()
+        pendingSearch = nil
+        searchScope = scope
+        let text = searchItem.searchField.stringValue
+        let pane = workspaceState.activePane
+        switch scope {
+        case .filter:
+            pane.search("") // back to the folder
+            pane.filter = text
+        case .subfolders:
+            pane.filter = ""
+            pane.search(text)
+        }
+        syncSearchField()
     }
 
-    /// Return and ↓ search right away and move focus to the results.
+    /// The field's magnifier menu (`representedObject` is the scope).
+    @objc func selectSearchScope(_ sender: NSMenuItem) {
+        guard let scope = (sender.representedObject as? String).flatMap(SearchScope.init(rawValue:)) else { return }
+        setSearchScope(scope)
+    }
+
+    /// Leaves the text alone while it's being edited (a late update would eat keystrokes); an invalid
+    /// regex filter shows in red.
+    private func syncSearchField() {
+        let field = searchItem.searchField
+        let pane = workspaceState.activePane
+        if pane.location.baseFolder == nil { searchScope = .filter }
+        field.placeholderString = searchScope == .filter ? "Filter" : "Search Subfolders"
+        field.textColor = searchScope == .filter && PaneState.isInvalidFilter(pane.filter) ? .systemRed : .labelColor
+        guard field.currentEditor() == nil else { return }
+        let text = switch (searchScope, pane.location) {
+        case (.filter, _): pane.filter
+        case (.subfolders, .search(let query, _)): query
+        case (.subfolders, _): ""
+        }
+        if field.stringValue != text { field.stringValue = text }
+    }
+
+    /// Return and ↓ move focus to the list (searching right away). Esc clears a filter and returns to the
+    /// list; for a search the field's own Esc clears it, which returns to the folder.
     func control(_ control: NSControl, textView: NSTextView, doCommandBy commandSelector: Selector) -> Bool {
-        guard control === searchItem.searchField,
-              [#selector(NSResponder.insertNewline(_:)), #selector(NSResponder.moveDown(_:))].contains(commandSelector)
-        else { return false }
-        searchFieldChanged(searchItem.searchField)
-        finishPendingSearch()
+        guard control === searchItem.searchField else { return false }
+        switch commandSelector {
+        case #selector(NSResponder.cancelOperation(_:)) where searchScope == .filter:
+            searchItem.searchField.stringValue = ""
+            workspaceState.activePane.filter = ""
+        case #selector(NSResponder.insertNewline(_:)), #selector(NSResponder.moveDown(_:)):
+            searchFieldChanged(searchItem.searchField)
+            finishPendingSearch()
+        default:
+            return false
+        }
         workspace.activeBrowser.focus()
         return true
     }
@@ -595,10 +660,16 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     @objc func toggleHiddenFiles(_ sender: Any?) { workspaceState.activePane.showHidden.toggle() }
     /// View ▸ Calculate All Sizes: a setting for every pane.
     @objc func toggleCalculateAllSizes(_ sender: Any?) { AppSettings.shared.calculatesFolderSizes.toggle() }
-    /// ⌘F: focuses the active pane's inline filter.
-    @objc func focusFilter(_ sender: Any?) { workspace.focusFilter() }
-    /// ⌥⌘F: focuses the toolbar's recursive search field (expanding it if the toolbar collapsed it).
-    @objc func focusSearch(_ sender: Any?) { searchItem.beginSearchInteraction() }
+    /// ⌘F / ⌥⌘F: focuses the toolbar's search field (expanding it if the toolbar collapsed it) to filter
+    /// the active pane / search its folder and subfolders.
+    @objc func focusFilter(_ sender: Any?) {
+        setSearchScope(.filter)
+        searchItem.beginSearchInteraction()
+    }
+    @objc func focusSearch(_ sender: Any?) {
+        setSearchScope(.subfolders)
+        searchItem.beginSearchInteraction()
+    }
 
     /// View ▸ as List / as Icons (⌘1 / ⌘2; the item's `representedObject` is the mode) and the toolbar's
     /// view control (segment = index in `PaneViewMode.allCases`): sets the active pane's view mode.
@@ -783,6 +854,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         if menuItem.action == #selector(toggleCalculateAllSizes(_:)) {
             menuItem.state = AppSettings.shared.calculatesFolderSizes ? .on : .off
         }
+        if menuItem.action == #selector(selectSearchScope(_:)) {
+            let scope = (menuItem.representedObject as? String).flatMap(SearchScope.init(rawValue:))
+            menuItem.state = scope == searchScope ? .on : .off
+            return scope == .filter || workspaceState.activePane.location.baseFolder != nil
+        }
         if menuItem.action == #selector(selectViewMode(_:)) {
             menuItem.state = menuItem.representedObject as? String == workspaceState.activePane.viewMode.rawValue ? .on : .off
         }
@@ -848,8 +924,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             return pane.currentURL != nil && !pane.isTrash
                 && NSPasteboard.general.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true])
         case #selector(newFolder(_:)), #selector(newFile(_:)): return pane.currentURL != nil && !pane.isTrash
+        // The user may have removed the field from the toolbar.
+        case #selector(focusFilter(_:)): return window?.toolbar?.items.contains(searchItem) == true
         case #selector(focusSearch(_:)):
-            // The user may have removed the field from the toolbar.
             return pane.location.baseFolder != nil && window?.toolbar?.items.contains(searchItem) == true
         case #selector(copyPath(_:)), #selector(getInfo(_:)): return hasSelection || pane.currentURL != nil
         case #selector(openInTerminal(_:)), #selector(openInEditor(_:)): return folderForExternalApp != nil

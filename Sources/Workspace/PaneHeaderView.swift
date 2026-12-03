@@ -5,13 +5,12 @@ import SwiftUI
 /// current folder's ancestors (in a tag view: the tag's name; in search results: the query and its root;
 /// in the Trash: "Trash", with a link to the Full Disk Access settings when it can't be read),
 /// and a summary line "N items, X available" ("M of N items" while filtering, "S of N items selected (Y)"
-/// with several selected, Y being the selected files' size, "searching…" while a search runs), with the pane's filter field (owned and driven by
-/// `PaneViewController`) at the trailing edge. In dual layout an accent-colored bar along the top
+/// with several selected, Y being the selected files' size, "searching…" while a search runs; the filter is
+/// typed in the toolbar's search field). In dual layout an accent-colored bar along the top
 /// marks the active pane.
 struct PaneHeaderView: View {
     let workspace: WorkspaceState
     let side: PaneSide
-    let filterField: NSSearchField
     @State private var availableCapacity: Int64?
     /// Breadcrumb segment under the mouse; it gets top layout priority so its truncated title expands.
     @State private var hoveredCrumb: URL?
@@ -20,35 +19,30 @@ struct PaneHeaderView: View {
     private var showsActiveBar: Bool { workspace.layout == .dual && workspace.activeSide == side }
 
     var body: some View {
-        HStack(spacing: 8) {
-            VStack(alignment: .leading, spacing: 2) {
-                HStack(spacing: 4) {
-                    switch pane.location {
-                    case .folder where pane.isTrash:
-                        Image(systemName: "trash").frame(width: 16, height: 16)
-                        Text("Trash").fontWeight(.semibold)
-                    case .folder(let folder): breadcrumb(folder)
-                    case .tag(let name):
-                        Image(systemName: "tag").frame(width: 16, height: 16)
-                        Text(name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
-                    case .search(let query, let root):
-                        Image(systemName: "magnifyingglass").frame(width: 16, height: 16)
-                        Text("“\(query)” in \(FileManager.default.displayName(atPath: root.path))")
-                            .fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
-                    }
+        VStack(alignment: .leading, spacing: 2) {
+            HStack(spacing: 4) {
+                switch pane.location {
+                case .folder where pane.isTrash:
+                    Image(systemName: "trash").frame(width: 16, height: 16)
+                    Text("Trash").fontWeight(.semibold)
+                case .folder(let folder): breadcrumb(folder)
+                case .tag(let name):
+                    Image(systemName: "tag").frame(width: 16, height: 16)
+                    Text(name).fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
+                case .search(let query, let root):
+                    Image(systemName: "magnifyingglass").frame(width: 16, height: 16)
+                    Text("“\(query)” in \(FileManager.default.displayName(atPath: root.path))")
+                        .fontWeight(.semibold).lineLimit(1).truncationMode(.middle)
                 }
-                HStack(spacing: 6) {
-                    Text(summary).foregroundStyle(.secondary)
-                    if pane.isTrash, pane.loadError == .permissionDenied {
-                        Button("Open Privacy Settings…") { NSWorkspace.shared.open(Trash.fullDiskAccessSettings) }
-                            .buttonStyle(.link)
-                    }
-                }
-                .font(.caption)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            // Shares narrow panes with the breadcrumbs; at most 160pt.
-            HostedView(view: filterField).frame(minWidth: 70, maxWidth: 160)
+            HStack(spacing: 6) {
+                Text(summary).foregroundStyle(.secondary)
+                if pane.isTrash, pane.loadError == .permissionDenied {
+                    Button("Open Privacy Settings…") { NSWorkspace.shared.open(Trash.fullDiskAccessSettings) }
+                        .buttonStyle(.link)
+                }
+            }
+            .font(.caption)
         }
         .padding(.horizontal, 10)
         .padding(.vertical, 6)
@@ -104,13 +98,6 @@ struct PaneHeaderView: View {
         guard case .search = pane.location else { return summary }
         return PaneHeaderFormat.searchSummary(summary, itemCount: pane.items.count, isSearching: pane.isSearching)
     }
-}
-
-/// Places an AppKit view owned elsewhere into a SwiftUI layout.
-private struct HostedView: NSViewRepresentable {
-    let view: NSView
-    func makeNSView(context: Context) -> NSView { view }
-    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 /// Pure formatting/path logic behind `PaneHeaderView`.
