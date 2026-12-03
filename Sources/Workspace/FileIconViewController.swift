@@ -170,7 +170,6 @@ final class FileIconViewController: NSViewController, FileBrowser, NSCollectionV
 
     var hasSelection: Bool { !collectionView.selectionIndexPaths.isEmpty }
 
-    /// Clicks, arrows and ⌘A (the delegate calls) and the right-click adjustment write the selection back.
     /// ⌘-double-click on a folder icon: selects just it and opens it in a new tab.
     private func openInNewTab(at path: IndexPath) {
         guard items.indices.contains(path.item), items[path.item].isFolder else { return }
@@ -179,6 +178,7 @@ final class FileIconViewController: NSViewController, FileBrowser, NSCollectionV
         openSelectionInNewTab()
     }
 
+    /// Clicks, arrows and ⌘A (the delegate calls) and the right-click adjustment write the selection back.
     private func selectionChanged() {
         guard !isApplyingSelection else { return }
         let selection = Set(selectedItems.map(\.url))

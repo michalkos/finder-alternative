@@ -41,6 +41,14 @@ struct WorkspaceTabsTests {
         #expect(added.workspace.layout == .single)
     }
 
+    @Test func newTabCanOpenATagViewAndSeedsTheOtherPaneWithAFolder() {
+        tabs.selected.workspace.left.navigate(to: .search(query: "x", root: dir.url))
+        tabs.add(home: dir.url, opening: .tag("Red"), columns: FileListColumns())
+        let added = tabs.selected.workspace
+        #expect(added.right.location == .tag("Red")) // the active pane
+        #expect(added.left.location == .folder(dir.url)) // the search's root
+    }
+
     @Test func closingAndCyclingKeepAValidSelection() {
         let first = tabs.selected.id
         tabs.add(home: dir.url, columns: FileListColumns())

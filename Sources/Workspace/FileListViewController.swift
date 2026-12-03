@@ -499,11 +499,12 @@ final class FileListViewController: NSViewController, FileBrowser, NSOutlineView
         view.window?.makeFirstResponder(outlineView)
     }
 
-    /// Opens the selection; ⌘-double-click on a folder opens just that folder in a new tab.
+    /// Opens the selection; ⌘-double-click on a folder opens just that folder in a new tab, and on anything
+    /// else does nothing (the two ⌘-clicks only toggled the row's selection), as in the icon view.
     @objc private func rowDoubleClicked() {
+        guard NSApp.currentEvent?.modifierFlags.contains(.command) == true else { return openSelection() }
         let row = outlineView.clickedRow
-        guard NSApp.currentEvent?.modifierFlags.contains(.command) == true,
-              (outlineView.item(atRow: row) as? FileNode)?.item.isFolder == true else { return openSelection() }
+        guard (outlineView.item(atRow: row) as? FileNode)?.item.isFolder == true else { return }
         outlineView.selectRowIndexes([row], byExtendingSelection: false)
         openSelectionInNewTab()
     }
