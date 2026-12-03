@@ -581,15 +581,21 @@ private final class ItemCellView: NSTableCellView {
         capacityLabel.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         capacityLabel.textColor = .secondaryLabelColor
         capacityLabel.setContentCompressionResistancePriority(.required, for: .horizontal)
+        capacityLabel.setContentHuggingPriority(.required, for: .horizontal)
+        capacityLabel.alignment = .right
 
         ejectButton.image = NSImage(systemSymbolName: "eject", accessibilityDescription: "Eject")
         ejectButton.isBordered = false
         ejectButton.contentTintColor = .secondaryLabelColor
         ejectButton.target = self
         ejectButton.action = #selector(ejectClicked)
+        ejectButton.setContentHuggingPriority(.required, for: .horizontal)
 
         // Hidden arranged views are detached, so rows without a readout/eject keep a full-width title.
         let stack = NSStackView(views: [icon, label, capacityLabel, ejectButton])
+        // `.fill` lets the low-hugging title absorb the spare width, pinning the readout and eject
+        // button to the trailing edge (the default `.gravityAreas` packs everything leading).
+        stack.distribution = .fill
         stack.spacing = 6
         stack.setCustomSpacing(4, after: capacityLabel)
         stack.translatesAutoresizingMaskIntoConstraints = false
