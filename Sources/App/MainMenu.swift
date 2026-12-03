@@ -34,6 +34,8 @@ enum MainMenu {
         fileMenu.addItem(withTitle: "New File", action: #selector(MainWindowController.newFile(_:)), keyEquivalent: "n")
             .keyEquivalentModifierMask = [.option, .command]
         fileMenu.addItem(withTitle: "Open", action: #selector(MainWindowController.openSelection(_:)), keyEquivalent: function(NSDownArrowFunctionKey))
+        fileMenu.addItem(withTitle: "Open in New Tab", action: #selector(MainWindowController.openInNewTab(_:)), keyEquivalent: "o")
+            .keyEquivalentModifierMask = [.control, .command]
         fileMenu.addItem(openWithItem)
         // Return renames, like Finder (open is ⌘↓ / double-click). Disabled while editing text.
         fileMenu.addItem(withTitle: "Rename", action: #selector(MainWindowController.renameSelection(_:)), keyEquivalent: "\r")

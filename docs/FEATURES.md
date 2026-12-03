@@ -5,6 +5,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 ## Window & layout
 - One main window for the app's lifetime. The red close button, or ⌘W with one tab, hides it. Dock click, ⌘Tab or Spotlight bring it back.
 - Workspace tabs: press ⌘T or choose File ▸ New Tab to start from the current folders and split layout with fresh history. The tab bar appears when two or more tabs are open, with + to add another. Click a tab or use ⌃Tab / ⌃⇧Tab to switch. Dual-pane tabs show both folder names and shorten them only as needed. The strip scrolls when tabs run out of room. Close a tab with its hover × or a middle-click. ⌘W closes the selected tab when several are open.
+- Open in New Tab: File ▸ Open in New Tab (⌃⌘O) or the context menu for the selected folder, ⌘-double-click a folder (list or icons), or ⌘-click a sidebar entry (also in its context menu; tags open their tag view). The new tab opens next to the current one and is selected.
 - Summoning across Spaces: the window comes to your current Space (default) or macOS switches to the window's Space (Settings ▸ General).
 - Translucent, collapsible sidebar (⌃⌘S or toolbar button).
 - Dual pane: toggle a second pane (⌥⌘2, View ▸ Dual Pane, toolbar). The toolbar shows a split rectangle when you can open the second pane and a single rectangle when you can close it. Collapsing the second pane keeps its folder and history; the divider position is remembered.
@@ -17,7 +18,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Calculate All Sizes (View menu or Settings ▸ Columns, all panes): folder and package sizes fill the Size column one by one, measured in the background without holding up browsing. A folder whose own entries change is measured again; Refresh (⌘R) measures every folder again. Sorting by Size still orders folders by name.
 - Click a header to sort (folders always first) by Name, any date, Size or Kind; Sort By also in the toolbar (lists the shown columns). Hiding the sort column sorts by Name.
 - Breadcrumb header: click any segment to jump to that folder (inside the home folder the path starts at it, e.g. me › Downloads; ⌘↑ still goes above it); hovering a truncated segment expands its full name. Summary line: item count ("N of X items selected (14.2 MB)" with more than one selected: the selected files' combined size, folders not counted) and free space on the volume.
-- Navigation: double-click or ⌘↓ opens; ⌘↑ enclosing folder; ⌘[ / ⌘] back/forward; Go ▸ Go to Folder… (⇧⌘G, accepts `~`); Go ▸ Trash.
+- Navigation: double-click or ⌘↓ opens (⌘-double-click: in a new tab); ⌘↑ enclosing folder; ⌘[ / ⌘] back/forward; Go ▸ Go to Folder… (⇧⌘G, accepts `~`); Go ▸ Trash.
 - Go ▸ Connect to Server… (⌘K): enter a server address (`smb://server/share`; without a protocol SMB is used; also `nfs://`, `afp://`, WebDAV `https://`…) or pick a recent one from the field's list (last 10, typed passwords never kept). The share is mounted (macOS asks for credentials or which shares to mount when needed) and opens in the active pane. A share that's already mounted just opens.
 - Opening a symbolic link to a folder navigates to its destination in the pane. Links to files open in their default app, and links to apps launch the app.
 - File ▸ Open With opens selected files or packages in an app you choose. The submenu shows names and icons for apps that can open every selected item, marks a shared default, and offers Other… to pick an app for this use.
@@ -57,7 +58,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Open in Terminal / Open in Editor (File menu, toolbar) for the selected folder or the current one; apps chosen in Settings (editor is asked for on first use).
 
 ## Context menu (list and icons)
-- On items: Open, Open With ▸ (file and package selections), Open in Other Pane, Show in Enclosing Folder (tag and search views: opens the item's folder in the pane with it selected), Quick Look, Get Info, Rename, Compress / Compress with Password… (⌥), Copy, Copy as Pathname (⌥), Share…, Copy/Move to Other Pane, Tags ▸ (the color tags, checked when the selection has them; choosing one adds it, or removes it if every item has it; undoable), Add to Group ▸, Move to Trash (Put Back in the Trash) / Delete Immediately (⌥).
+- On items: Open, Open With ▸ (file and package selections), Open in Other Pane and Open in New Tab (folder selections), Show in Enclosing Folder (tag and search views: opens the item's folder in the pane with it selected), Quick Look, Get Info, Rename, Compress / Compress with Password… (⌥), Copy, Copy as Pathname (⌥), Share…, Copy/Move to Other Pane, Tags ▸ (the color tags, checked when the selection has them; choosing one adds it, or removes it if every item has it; undoable), Add to Group ▸, Move to Trash (Put Back in the Trash) / Delete Immediately (⌥).
 - On empty space: New Folder, New File, Get Info, Paste, Move Items Here (⌥), Refresh.
 
 ## Drag and drop
@@ -67,12 +68,12 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 
 ## Sidebar
 - Sections: Devices, Recent Folders, Tags, Favorites, then your own groups. Sections collapse; collapse state is remembered.
-- Click opens in the active pane; ⌥-click or middle-click opens in the other pane (expanding dual layout). The entry matching the active pane's folder is highlighted.
+- Click opens in the active pane; ⌥-click or middle-click opens in the other pane (expanding dual layout); ⌘-click opens a new tab. The entry matching the active pane's folder is highlighted.
 - Devices: mounted volumes with live free space and an eject button for every non-internal one: external and removable drives, disk images, and network shares (which it unmounts). Right-click ▸ Eject does the same; a failed eject (e.g. a file still open on the drive) shows why.
 - Recent Folders: the last 15 folders shown in either pane, except the Trash (collapsed by default).
 - Tags: Finder color tags plus custom tags in use; clicking one shows all tagged files as a live, read-only virtual folder.
 - Favorites: Home, Desktop, Documents, Developer, Downloads, Applications, iCloud Drive (when present), and Trash when turned on in Settings ▸ Sidebar.
-- Custom groups: create/rename/delete groups; pin folders by dragging them between a group's rows or onto its header; reorder by drag, also across groups. Per-pin: Open in Opposite Pane, Reveal Parent Folder, Change Icon… (SF Symbol picker), Rename Alias…, Move to Group ▸, Remove from Sidebar. Missing folders are dimmed, never removed.
+- Custom groups: create/rename/delete groups; pin folders by dragging them between a group's rows or onto its header; reorder by drag, also across groups. Per-pin: Open in Opposite Pane, Open in New Tab, Reveal Parent Folder, Change Icon… (SF Symbol picker), Rename Alias…, Move to Group ▸, Remove from Sidebar. Missing folders are dimmed, never removed.
 
 ## Session memory
 - Restored on relaunch: tab order and the selected tab. Each tab restores its layout, split ratio, active pane, and both panes' location (including tag/search views), history, sort, hidden-files setting, view (list or icons), and selection. Window geometry, sidebar visibility and width, custom groups, collapsed sections, recent folders and Connect to Server's recent servers are shared by all tabs.

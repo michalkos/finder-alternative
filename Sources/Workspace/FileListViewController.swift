@@ -499,7 +499,14 @@ final class FileListViewController: NSViewController, FileBrowser, NSOutlineView
         view.window?.makeFirstResponder(outlineView)
     }
 
-    @objc private func rowDoubleClicked() { openSelection() }
+    /// Opens the selection; ⌘-double-click on a folder opens just that folder in a new tab.
+    @objc private func rowDoubleClicked() {
+        let row = outlineView.clickedRow
+        guard NSApp.currentEvent?.modifierFlags.contains(.command) == true,
+              (outlineView.item(atRow: row) as? FileNode)?.item.isFolder == true else { return openSelection() }
+        outlineView.selectRowIndexes([row], byExtendingSelection: false)
+        openSelectionInNewTab()
+    }
 
     // MARK: Context menu
 

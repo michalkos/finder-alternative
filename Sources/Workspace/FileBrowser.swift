@@ -55,6 +55,12 @@ extension FileBrowser {
         }
     }
 
+    /// ⌘-double-click (list and icons; the view selects just the clicked folder first): opens the selected
+    /// folder in a new tab, as in Finder.
+    func openSelectionInNewTab() {
+        NSApp.sendAction(#selector(MainWindowController.openInNewTab(_:)), to: nil, from: self)
+    }
+
     private func open(_ targets: [(url: URL, isFolder: Bool)]) {
         for file in targets where !file.isFolder {
             NSWorkspace.shared.open(file.url)
@@ -92,6 +98,7 @@ extension FileBrowser {
                 item.submenu = OpenWithMenu.make(for: selection)
                 return item
             case .openInOtherPane: (title, action) = ("Open in Other Pane", #selector(Actions.openInOtherPane(_:)))
+            case .openInNewTab: (title, action) = ("Open in New Tab", #selector(Actions.openInNewTab(_:)))
             case .showInEnclosingFolder: (title, action) = ("Show in Enclosing Folder", #selector(Actions.showInEnclosingFolder(_:)))
             case .quickLook: (title, action) = ("Quick Look", #selector(Actions.toggleQuickLook(_:)))
             case .getInfo: (title, action) = ("Get Info", #selector(Actions.getInfo(_:)))

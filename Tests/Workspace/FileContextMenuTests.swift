@@ -22,16 +22,16 @@ struct FileContextMenuTests {
         ])
     }
 
-    @Test func folderInSelectionAddsOtherPaneAndGroupEntries() {
+    @Test func folderInSelectionAddsOtherPaneNewTabAndGroupEntries() {
         #expect(FileContextMenu.entries(for: [Self.item("a.txt"), Self.item("sub", folder: true)], isDual: true) == [
-            .open, .openInOtherPane, .quickLook, .separator, .getInfo, .rename, .compress, .compressWithPassword, .separator,
+            .open, .openInOtherPane, .openInNewTab, .quickLook, .separator, .getInfo, .rename, .compress, .compressWithPassword, .separator,
             .copy, .copyPath, .share, .copyToOtherPane, .moveToOtherPane, .separator, .tags, .addToGroup, .separator, .moveToTrash, .deleteImmediately,
         ])
     }
 
     @Test func singleLayoutHidesOtherPaneTransfers() {
         #expect(FileContextMenu.entries(for: [Self.item("sub", folder: true)], isDual: false) == [
-            .open, .openInOtherPane, .quickLook, .separator, .getInfo, .rename, .compress, .compressWithPassword, .separator,
+            .open, .openInOtherPane, .openInNewTab, .quickLook, .separator, .getInfo, .rename, .compress, .compressWithPassword, .separator,
             .copy, .copyPath, .share, .separator, .tags, .addToGroup, .separator, .moveToTrash, .deleteImmediately,
         ])
     }

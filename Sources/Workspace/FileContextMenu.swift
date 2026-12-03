@@ -7,14 +7,14 @@ import Foundation
 /// chain, so they act on the active pane and share the main menu's validation.
 enum FileContextMenu {
     enum Entry: Equatable {
-        case open, openWith, openInOtherPane, showInEnclosingFolder, quickLook, rename, copy, copyPath, share, copyToOtherPane, moveToOtherPane
+        case open, openWith, openInOtherPane, openInNewTab, showInEnclosingFolder, quickLook, rename, copy, copyPath, share, copyToOtherPane, moveToOtherPane
         case getInfo, compress, compressWithPassword, tags, addToGroup, moveToTrash, deleteImmediately
         case newFolder, newFile, paste, pasteByMoving, refresh
         case separator
     }
 
-    /// Entries for `selection` (empty: the click was on empty space). Open in Other Pane and Add to
-    /// Group need a folder in the selection. Open With is for files and packages. Copy/Move to Other Pane
+    /// Entries for `selection` (empty: the click was on empty space). Open in Other Pane, Open in New Tab
+    /// and Add to Group need a folder in the selection. Open With is for files and packages. Copy/Move to Other Pane
     /// need the dual layout. Share… is for items only, as in Finder. Show in Enclosing Folder is for
     /// virtual folders (tag, search), whose items live elsewhere. Tags ▸ toggles color tags.
     /// `copyPath`, `compressWithPassword`, `pasteByMoving` and `deleteImmediately` are ⌥ alternates of the entry before them.
@@ -23,8 +23,7 @@ enum FileContextMenu {
             return [.newFolder, .newFile, .separator, .getInfo, .separator, .paste, .pasteByMoving, .separator, .refresh]
         }
         let hasFolder = selection.contains(where: \.isFolder)
-        let openAlternative: Entry = hasFolder ? .openInOtherPane : .openWith
-        var entries: [Entry] = [.open, openAlternative]
+        var entries: [Entry] = hasFolder ? [.open, .openInOtherPane, .openInNewTab] : [.open, .openWith]
         if isVirtual { entries.append(.showInEnclosingFolder) }
         entries += [.quickLook, .separator, .getInfo, .rename, .compress, .compressWithPassword, .separator, .copy, .copyPath, .share]
         if isDual { entries += [.copyToOtherPane, .moveToOtherPane] }

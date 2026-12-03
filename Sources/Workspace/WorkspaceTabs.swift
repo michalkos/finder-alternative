@@ -44,8 +44,9 @@ final class WorkspaceTabs {
         WorkspaceTabsSnapshot(tabs: tabs.map { .init(id: $0.id, workspace: $0.workspace.snapshot) }, selectedID: selected.id)
     }
 
-    func add(home: URL, opening folder: URL? = nil, columns: FileListColumns) {
-        let snapshot = selected.workspace.snapshot.newTab(home: home, opening: folder)
+    /// Inserts a tab after the selected one and selects it (see `WorkspaceSnapshot.newTab`).
+    func add(home: URL, opening location: PaneLocation? = nil, columns: FileListColumns) {
+        let snapshot = selected.workspace.snapshot.newTab(home: home, opening: location)
         let tab = Tab(id: UUID(), workspace: Self.makeWorkspace(snapshot, columns: columns, isBrowsing: false))
         tabs.insert(tab, at: selectedIndex + 1)
         select(at: selectedIndex + 1)

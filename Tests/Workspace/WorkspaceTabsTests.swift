@@ -21,7 +21,7 @@ struct WorkspaceTabsTests {
         original.workspace.right.navigate(to: folder)
         original.workspace.left.viewMode = .icons
 
-        tabs.add(home: dir.url, opening: external, columns: FileListColumns())
+        tabs.add(home: dir.url, opening: .folder(external), columns: FileListColumns())
         let added = tabs.selected
         #expect(added.workspace.left.currentURL == dir.url)
         #expect(added.workspace.right.currentURL == external)

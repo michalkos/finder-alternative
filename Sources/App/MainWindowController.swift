@@ -87,6 +87,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         // `sidebarWithViewController` gives the translucent, full-height sidebar
         // that extends under the traffic lights (requires `.fullSizeContentView`).
         // Single routing point for sidebar clicks; the highlight follows the active pane's location.
+        // New tabs go through `self`, which exists only once `super.init` ran.
+        weak var controller: MainWindowController?
         let sidebar = SidebarViewController(
             store: sidebarStore,
             highlightedLocation: { tabs.selected.workspace.activePane.location },
@@ -101,6 +103,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
                 let pane = workspaceState.activePane
                 pane.navigate(to: url.deletingLastPathComponent())
                 pane.selection = [url] // kept once the parent's listing contains it
+            case .newTab: controller?.openInNewTab(location: location)
             }
         }
         self.sidebar = sidebar
@@ -119,6 +122,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
             )
         }
         super.init(window: window)
+        controller = self
         window.delegate = self
         tabsView.onAdd = { [weak self] in self?.newWorkspaceTab(nil) }
         tabsView.onSelect = { [weak self] id in self?.selectWorkspaceTab(id) }
@@ -181,7 +185,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     /// Folder opens get a workspace tab; reveals select the requested items in the current tab.
     func open(_ request: OpenRequest) {
         if request.opensFolder {
-            addWorkspaceTab(opening: request.folder)
+            addWorkspaceTab(opening: .folder(request.folder))
         } else {
             endTabEditing()
             let pane = workspaceState.activePane
@@ -198,9 +202,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         addWorkspaceTab()
     }
 
-    private func addWorkspaceTab(opening folder: URL? = nil) {
+    private func addWorkspaceTab(opening location: PaneLocation? = nil) {
         endTabEditing()
-        workspaceTabs.add(home: .homeDirectory, opening: folder, columns: AppSettings.shared.fileListColumns)
+        workspaceTabs.add(home: .homeDirectory, opening: location, columns: AppSettings.shared.fileListColumns)
         showWorkspaceTab()
     }
 
@@ -549,6 +553,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
     @objc func openInOtherPane(_ sender: Any?) {
         guard let folder = workspace.activeBrowser.selectedItems.first(where: \.isFolder) else { return }
         workspaceState.openInInactivePane(.folder(folder.url))
+    }
+
+    /// File ▸ Open in New Tab (⌃⌘O), the context menu and ⌘-double-click: the first selected folder in a new tab.
+    @objc func openInNewTab(_ sender: Any?) {
+        guard let folder = workspace.activeBrowser.selectedItems.first(where: \.isFolder) else { return }
+        openInNewTab(location: .folder(folder.url))
+    }
+
+    /// Opens `location` in a new tab (⌘-click in the sidebar). Ignored while a sheet is up.
+    private func openInNewTab(location: PaneLocation) {
+        guard window?.attachedSheet == nil else { return }
+        addWorkspaceTab(opening: location)
     }
 
     /// Context menu in a tag or search view: opens the first selected item's folder in the active pane
@@ -913,6 +929,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate, NSToolba
         case #selector(toggleTag(_:)): return hasSelection
         case #selector(showInEnclosingFolder(_:)): return hasSelection && pane.currentURL == nil
         case #selector(openInOtherPane(_:)): return workspace.activeBrowser.selectedItems.contains(where: \.isFolder)
+        case #selector(openInNewTab(_:)):
+            return window?.attachedSheet == nil && workspace.activeBrowser.selectedItems.contains(where: \.isFolder)
         case #selector(goBack(_:)): return pane.canGoBack
         case #selector(goForward(_:)): return pane.canGoForward
         case #selector(goToEnclosingFolder(_:)): return pane.canGoUp

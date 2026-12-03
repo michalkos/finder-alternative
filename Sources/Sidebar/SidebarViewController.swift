@@ -16,10 +16,10 @@ import SwiftUI
 @MainActor
 final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NSOutlineViewDelegate, NSMenuDelegate {
     /// Where an entry should open: plain click → active pane; ⌥-click, middle-click or
-    /// "Open in Opposite Pane" → inactive pane; "Reveal Parent Folder" → the active pane shows the
-    /// entry's parent with the entry selected.
+    /// "Open in Opposite Pane" → inactive pane; ⌘-click or "Open in New Tab" → a new workspace tab;
+    /// "Reveal Parent Folder" → the active pane shows the entry's parent with the entry selected.
     enum OpenTarget {
-        case activePane, inactivePane, revealInActivePane
+        case activePane, inactivePane, newTab, revealInActivePane
     }
 
     private let store: SidebarStore
@@ -150,8 +150,9 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     }
 
     @objc private func rowClicked() {
-        let optionHeld = NSApp.currentEvent?.modifierFlags.contains(.option) == true
-        open(row: outlineView.clickedRow, in: optionHeld ? .inactivePane : .activePane)
+        let modifiers = NSApp.currentEvent?.modifierFlags ?? []
+        let target: OpenTarget = modifiers.contains(.command) ? .newTab : modifiers.contains(.option) ? .inactivePane : .activePane
+        open(row: outlineView.clickedRow, in: target)
     }
 
     private func open(row: Int, in target: OpenTarget) {
@@ -192,10 +193,11 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     }
 
     /// Plan §4.4 entry actions. Built-in folder rows (Devices, Recent Folders, Favorites) get the open
-    /// actions plus "Add to Group" (and Eject for ejectable Devices); Tags rows only "Open in Opposite Pane".
+    /// actions plus "Add to Group" (and Eject for ejectable Devices); Tags rows only the two open actions.
     private func addEntryActions(for item: SidebarItem, to menu: NSMenu) {
         let store = store
         menu.addItem(ActionMenuItem("Open in Opposite Pane") { [weak self] in self?.open(item, in: .inactivePane) })
+        menu.addItem(ActionMenuItem("Open in New Tab") { [weak self] in self?.open(item, in: .newTab) })
         guard let url = item.url else { return }
         let reveal = ActionMenuItem("Reveal Parent Folder") { [weak self] in self?.open(item, in: .revealInActivePane) }
         reveal.isEnabled = url.path != "/"

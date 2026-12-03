@@ -19,12 +19,13 @@ struct WorkspaceSnapshot: Codable, Equatable, Sendable {
     var activeSide: PaneSide
     var splitRatio: Double
 
-    /// Seeds a new tab with the same layout and view modes, using folders and fresh pane histories.
-    func newTab(home: URL, opening folder: URL? = nil) -> Self {
+    /// Seeds a new tab with the same layout and view modes and fresh pane histories. The active pane shows
+    /// `location` when given; panes otherwise show their folder (a virtual folder's base folder, else `home`).
+    func newTab(home: URL, opening location: PaneLocation? = nil) -> Self {
         func seed(_ pane: PaneSnapshot, side: PaneSide) -> PaneSnapshot {
-            let initial = (side == activeSide ? folder : nil) ?? pane.location.baseFolder ?? home
+            let initial = (side == activeSide ? location : nil) ?? .folder(pane.location.baseFolder ?? home)
             return PaneSnapshot(
-                location: .folder(initial), backStack: [], forwardStack: [], sort: pane.sort, showHidden: pane.showHidden,
+                location: initial, backStack: [], forwardStack: [], sort: pane.sort, showHidden: pane.showHidden,
                 viewMode: pane.viewMode
             )
         }

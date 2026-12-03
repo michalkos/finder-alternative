@@ -68,6 +68,7 @@ final class FileIconViewController: NSViewController, FileBrowser, NSCollectionV
         collectionView.onQuickLook = { [weak self] in self?.toggleQuickLook() }
         collectionView.onTab = { [weak self] in self?.onTab?() ?? false }
         collectionView.onDoubleClick = { [weak self] in self?.openSelection() }
+        collectionView.onCommandDoubleClick = { [weak self] path in self?.openInNewTab(at: path) }
         collectionView.onTypeSelect = { [weak self] in self?.typeSelect($0) }
         collectionView.onSelectionChange = { [weak self] in self?.selectionChanged() }
         collectionView.onFocusChange = { [weak self] in self?.updateEmphasis(hasFocus: $0) }
@@ -170,6 +171,14 @@ final class FileIconViewController: NSViewController, FileBrowser, NSCollectionV
     var hasSelection: Bool { !collectionView.selectionIndexPaths.isEmpty }
 
     /// Clicks, arrows and ⌘A (the delegate calls) and the right-click adjustment write the selection back.
+    /// ⌘-double-click on a folder icon: selects just it and opens it in a new tab.
+    private func openInNewTab(at path: IndexPath) {
+        guard items.indices.contains(path.item), items[path.item].isFolder else { return }
+        collectionView.selectionIndexPaths = [path]
+        selectionChanged()
+        openSelectionInNewTab()
+    }
+
     private func selectionChanged() {
         guard !isApplyingSelection else { return }
         let selection = Set(selectedItems.map(\.url))
@@ -432,13 +441,14 @@ extension FileIconViewController: @preconcurrency QLPreviewPanelDataSource, @pre
 }
 
 /// Collection view that turns Space into Quick Look, typed characters into type-select, a double-click
-/// on an icon into `onDoubleClick` and Tab into "switch pane" (when `onTab` handles it), and on
+/// on an icon into `onDoubleClick` (with ⌘: `onCommandDoubleClick`) and Tab into "switch pane" (when `onTab` handles it), and on
 /// right-click focuses itself and adjusts the selection for its context menu. Arrows, ⌘A and
 /// rubber-band selection are standard behavior; Return is File > Rename's key equivalent.
 private final class FileCollectionView: NSCollectionView {
     var onQuickLook: (() -> Void)?
     var onTab: (() -> Bool)?
     var onDoubleClick: (() -> Void)?
+    var onCommandDoubleClick: ((IndexPath) -> Void)?
     var onTypeSelect: ((NSEvent) -> Void)?
     /// The selection changed without a delegate call (right-click adjustment).
     var onSelectionChange: (() -> Void)?
@@ -471,11 +481,12 @@ private final class FileCollectionView: NSCollectionView {
 
     override func mouseDown(with event: NSEvent) {
         super.mouseDown(with: event)
-        if event.clickCount == 2,
-           Self.plainModifiers(event).intersection([.command, .shift, .control, .option]).isEmpty,
-           let clicked = clickedItem(at: event.locationInWindow),
-           selectionIndexPaths == [clicked] {
+        guard event.clickCount == 2, let clicked = clickedItem(at: event.locationInWindow) else { return }
+        let modifiers = Self.plainModifiers(event).intersection([.command, .shift, .control, .option])
+        if modifiers.isEmpty, selectionIndexPaths == [clicked] {
             onDoubleClick?()
+        } else if modifiers == .command {
+            onCommandDoubleClick?(clicked)
         }
     }
 
