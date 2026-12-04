@@ -64,6 +64,7 @@ struct PerfHarnessTests {
         for (key, ascending) in [(FileSortKey.kind, false), (.name, false)] {
             let sortStart = clock.now
             pane.sort = FileSortDescriptor(key: key, ascending: ascending)
+            await pane.sortTask?.value
             report("\(mode) pane: sort by \(key.rawValue), model", clock.now - sortStart)
             let firstName = pane.visibleItems.first?.name
             await waitUntil {
@@ -125,6 +126,20 @@ struct PerfHarnessTests {
         try? FileManager.default.removeItem(at: hidden)
         stalls.stop()
         window.close()
+    }
+
+    @Test func searchStreaming() async throws {
+        let folder = try #require(perfFolder)
+        let pane = PaneState(url: folder)
+        await pane.waitForLoads()
+        let stalls = StallMonitor()
+        let start = clock.now
+        pane.search("file")
+        await pane.waitForLoads()
+        report("search \(pane.items.count) items: total", clock.now - start)
+        try await Task.sleep(for: .milliseconds(50))
+        report("search \(pane.items.count) items: max main stall", stalls.takeMax())
+        stalls.stop()
     }
 
     @concurrent private static func createFiles(named prefix: String, count: Int) async {

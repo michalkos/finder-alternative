@@ -26,13 +26,60 @@ struct FileSortDescriptor: Codable, Hashable, Sendable {
     var key: FileSortKey = .name
     var ascending = true
 
-    /// `items` in this order. Big folders also sort on the main actor (header clicks), so names are compared
-    /// with `NaturalOrder` (Finder's order without `localizedStandardCompare`'s per-call bridging and locale
-    /// lookup) and kinds by their rank among the (few) distinct kinds. (Sorting on several cores doesn't help:
-    /// name comparisons serialize on the locale's collator.)
+    /// `items` in this order. Names are compared with `NaturalOrder` (Finder's order without
+    /// `localizedStandardCompare`'s per-call bridging and locale lookup) and kinds by their rank among
+    /// the (few) distinct kinds. (Sorting on several cores doesn't help: name comparisons serialize on
+    /// the locale's collator.)
     func sorted(_ items: some Collection<FileItem>) -> [FileItem] {
         let items = Array(items)
         guard items.count > 1 else { return items }
+        let isBefore = comparator(for: items)
+        return items.indices.sorted(by: isBefore).map { items[$0] }
+    }
+
+    /// Merges `additions` into `existing` (already sorted by `self`), returning all items in `self`'s order.
+    /// Equivalent to `sorted(existing + additions)` (preserving relative order on ties), but only sorts
+    /// `additions` and merges in linear time.
+    func merging(_ additions: [FileItem], into existing: [FileItem]) -> [FileItem] {
+        guard !existing.isEmpty else { return sorted(additions) }
+        guard !additions.isEmpty else { return existing }
+        let split = existing.count
+        var combined: [FileItem] = []
+        combined.reserveCapacity(split + additions.count)
+        combined.append(contentsOf: existing)
+        combined.append(contentsOf: additions)
+        let isBefore = comparator(for: combined)
+        let tail = (split..<combined.count).sorted(by: isBefore)
+        var merged: [FileItem] = []
+        merged.reserveCapacity(combined.count)
+        var i = 0, j = 0
+        while i < split, j < tail.count {
+            if isBefore(tail[j], i) {
+                merged.append(combined[tail[j]])
+                j += 1
+            } else {
+                merged.append(combined[i])
+                i += 1
+            }
+        }
+        while i < split {
+            merged.append(combined[i])
+            i += 1
+        }
+        while j < tail.count {
+            merged.append(combined[tail[j]])
+            j += 1
+        }
+        return merged
+    }
+
+    /// `sorted(_:)` off the main actor.
+    @concurrent func sortedInBackground(_ items: [FileItem]) async -> [FileItem] {
+        sorted(items)
+    }
+
+    /// Strict weak ordering over indices of `items` for `self`.
+    private func comparator(for items: [FileItem]) -> (Int, Int) -> Bool {
         let natural = NaturalOrder(items.map { $0.name })
         let primary: (Int, Int) -> ComparisonResult
         switch key {
@@ -48,18 +95,12 @@ struct FileSortDescriptor: Codable, Hashable, Sendable {
         }
         let increasing: ComparisonResult = ascending ? .orderedAscending : .orderedDescending
         let isFolder = items.map { $0.isFolder }
-        let order = items.indices.sorted { a, b in
+        return { a, b in
             if isFolder[a] != isFolder[b] { return isFolder[a] }
             let result = primary(a, b)
             if result != .orderedSame { return result == increasing }
             return key != .name && natural.compare(a, b) == .orderedAscending
         }
-        return order.map { items[$0] }
-    }
-
-    /// `sorted(_:)` off the main actor, for listings.
-    @concurrent func sortedInBackground(_ items: [FileItem]) async -> [FileItem] {
-        sorted(items)
     }
 
     /// Each item's kind's position among the distinct kinds in natural order.

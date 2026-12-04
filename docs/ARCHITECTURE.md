@@ -152,8 +152,10 @@ Swift 6 strict concurrency (`SWIFT_STRICT_CONCURRENCY: complete`). Everything UI
   is a `ListUpdate` (removed / inserted / changed row indexes, matched by name), exposed as
   `PaneState.lastUpdate`. `FileListViewController` patches just those rows when the list is flat and
   the order held; otherwise it reloads. The icon grid always reloads. Sorting uses
-  `FileSortDescriptor` (`sortedInBackground` for tag results; names via `NaturalOrder`). Changing a
-  pane's sort re-sorts the loaded items on main, and search batches are sorted on main as they arrive.
+  `FileSortDescriptor` (`sortedInBackground` for tag results and expanded folders; `merging` for
+  streaming search batches; names via `NaturalOrder`). Changing a pane's sort re-sorts the loaded
+  items and expanded folders off main (`sortTask`), dropping superseded sort tasks on further sort
+  changes or navigation; in-flight loads re-sort off main if the pane's sort changed before they land.
 - **Watching.** `DirectoryWatcher` wraps one recursive FSEvents stream per pane (latency 0.15s,
   delivered on the main queue) covering the folder and its expanded subfolders, and reports the set of
   folders whose direct contents changed. Unmounts, root changes and must-scan events report every

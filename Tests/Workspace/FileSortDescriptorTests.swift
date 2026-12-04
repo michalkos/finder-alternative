@@ -66,4 +66,39 @@ struct FileSortDescriptorTests {
             }
         }
     }
+
+    @Test func mergingMatchesFullSortForAllKeysAndTies() {
+        var existing = [
+            Self.item("file10", size: 200, date: 200, kind: "Plain Text"),
+            Self.item("zeta", folder: true, date: 100),
+            Self.item("dup", size: 50, date: 200, kind: "Image"),
+            FileItem(
+                url: URL(filePath: "/x/B.app"), name: "B.app", isDirectory: true, isPackage: true,
+                size: nil, modificationDate: Date(timeIntervalSince1970: 150), isHidden: false, kind: "Application"
+            ),
+        ]
+        existing[0].dateAdded = Date(timeIntervalSince1970: 30)
+        var additions = [
+            Self.item("File2", size: 50, date: 300, kind: "PDF document"),
+            Self.item("alpha", folder: true, date: 250),
+            FileItem(
+                url: URL(filePath: "/y/dup"), name: "dup", isDirectory: false, isPackage: false,
+                size: 50, modificationDate: Date(timeIntervalSince1970: 200), isHidden: false, kind: "Image"
+            ),
+            Self.item("file1", size: 10, date: 50, kind: "Plain Text"),
+        ]
+        additions[3].dateAdded = Date(timeIntervalSince1970: 10)
+
+        for key in FileSortKey.allCases {
+            for ascending in [true, false] {
+                let descriptor = FileSortDescriptor(key: key, ascending: ascending)
+                let sortedExisting = descriptor.sorted(existing)
+                let merged = descriptor.merging(additions, into: sortedExisting)
+                let full = descriptor.sorted(sortedExisting + additions)
+                #expect(merged == full, "\(key) ascending=\(ascending)")
+                #expect(descriptor.merging([], into: sortedExisting) == sortedExisting)
+                #expect(descriptor.merging(additions, into: []) == descriptor.sorted(additions))
+            }
+        }
+    }
 }

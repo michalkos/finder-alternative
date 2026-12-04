@@ -86,11 +86,8 @@ final class PaneState {
     var selection: Set<URL> = []
     var sort: FileSortDescriptor {
         didSet {
-            guard !isSwapping else { return }
-            releaseInBackground(lastUpdate)
-            lastUpdate = nil
-            items = items.sorted(by: sort)
-            if !expanded.isEmpty { expanded = expanded.mapValues { $0.sorted(by: sort) } }
+            guard sort != oldValue, !isSwapping else { return }
+            resortInBackground()
         }
     }
     var showHidden: Bool {
@@ -162,6 +159,15 @@ final class PaneState {
 
     /// The in-flight (or last finished) load. Exposed so tests and callers can await it.
     @ObservationIgnored private(set) var loadTask: Task<Void, Never>?
+    /// The in-flight (or last finished) re-sort after `sort` changed. Exposed so tests and callers can await it.
+    @ObservationIgnored private(set) var sortTask: Task<Void, Never>?
+    /// Bumped whenever `items` is replaced by a load, search, navigation or swap, so an in-flight `sortTask`
+    /// won't overwrite a fresher listing with its stale snapshot.
+    @ObservationIgnored private var itemsVersion: UInt64 = 0
+    /// Per-folder version bumped whenever `expanded[folder]` is created or loaded, so an in-flight `sortTask`
+    /// won't overwrite a fresher child listing or revive a collapsed folder.
+    @ObservationIgnored private var expandedVersions: [URL: UInt64] = [:]
+    @ObservationIgnored private var nextExpandedVersion: UInt64 = 0
     @ObservationIgnored private let loader: DirectoryLoader
     /// Watches the current folder; replaced on every navigation, stops when the pane is deallocated.
     @ObservationIgnored private var watcher: DirectoryWatcher?
@@ -385,6 +391,8 @@ final class PaneState {
         } else {
             loadTask?.cancel()
             loadTask = nil
+            sortTask?.cancel()
+            sortTask = nil
             isListingFolder = false
             pendingLiveReloads = []
             for load in childLoads.values { load.cancel() }
@@ -405,20 +413,140 @@ final class PaneState {
         await waitForLoads()
     }
 
-    /// Walks `root` for `query`, starting from an empty list and appending (sorted) batches as they arrive.
+    /// Re-sorts the currently listed `items` and `expanded` children off the main actor, cancelling any
+    /// previous in-flight re-sort.
+    private func resortInBackground() {
+        sortTask?.cancel()
+        sortTask = nil
+        releaseInBackground(lastUpdate)
+        lastUpdate = nil
+        guard !items.isEmpty || !expanded.isEmpty else { return }
+        let targetSort = sort
+        let snapshotItems = items
+        let snapshotExpanded = expanded
+        let startItemsVersion = itemsVersion
+        let startExpandedVersions = expanded.keys.reduce(into: [URL: UInt64](minimumCapacity: expanded.count)) {
+            $0[$1] = expandedVersions[$1] ?? 0
+        }
+        sortTask = Task { [weak self] in
+            defer {
+                releaseInBackground(snapshotItems)
+                releaseInBackground(snapshotExpanded)
+            }
+            let sorted = await Self.sortedListing(snapshotItems, expanded: snapshotExpanded, by: targetSort)
+            guard let self, !Task.isCancelled, self.sort == targetSort, let sorted else {
+                releaseInBackground(sorted)
+                return
+            }
+            sortTask = nil
+            if itemsVersion == startItemsVersion {
+                let old = items
+                releaseInBackground(lastUpdate)
+                lastUpdate = nil
+                items = sorted.items
+                releaseInBackground(old)
+            } else {
+                releaseInBackground(sorted.items)
+            }
+            if !sorted.expanded.isEmpty, !expanded.isEmpty {
+                var updated = expanded
+                var changed = false
+                for (folder, children) in sorted.expanded {
+                    if updated[folder] != nil, (expandedVersions[folder] ?? 0) == startExpandedVersions[folder] {
+                        updated[folder] = children
+                        changed = true
+                    }
+                }
+                if changed {
+                    let oldExpanded = expanded
+                    expanded = updated
+                    releaseInBackground(oldExpanded)
+                } else {
+                    releaseInBackground(sorted.expanded)
+                }
+            } else {
+                releaseInBackground(sorted.expanded)
+            }
+        }
+    }
+
+    @concurrent
+    nonisolated private static func sortedListing(
+        _ items: [FileItem], expanded: [URL: [FileItem]], by sort: FileSortDescriptor
+    ) async -> (items: [FileItem], expanded: [URL: [FileItem]])? {
+        guard !Task.isCancelled else { return nil }
+        let sortedItems = sort.sorted(items)
+        guard !Task.isCancelled else { return nil }
+        var sortedExpanded: [URL: [FileItem]] = [:]
+        if !expanded.isEmpty {
+            sortedExpanded.reserveCapacity(expanded.count)
+            for (url, children) in expanded {
+                guard !Task.isCancelled else { return nil }
+                sortedExpanded[url] = sort.sorted(children)
+            }
+        }
+        guard !Task.isCancelled else { return nil }
+        return (sortedItems, sortedExpanded)
+    }
+
+    @concurrent
+    nonisolated private static func combineSearchBatch(
+        _ batch: [FileItem], with existing: [FileItem], existingSortedBy existingSort: FileSortDescriptor?,
+        sort: FileSortDescriptor
+    ) async -> [FileItem] {
+        guard !Task.isCancelled else { return [] }
+        if existingSort == sort {
+            return sort.merging(batch, into: existing)
+        }
+        var all: [FileItem] = []
+        all.reserveCapacity(existing.count + batch.count)
+        all.append(contentsOf: existing)
+        all.append(contentsOf: batch)
+        return sort.sorted(all)
+    }
+
+    /// Walks `root` for `query`, starting from an empty list and merging sorted batches off the main actor as they arrive.
     private func runSearch(_ query: String, in root: URL) {
         loadTask?.cancel()
+        sortTask?.cancel()
+        sortTask = nil
+        let old = items
+        itemsVersion &+= 1
         items = []
+        releaseInBackground(old)
         loadError = nil
         isSearching = true
         let includeHidden = showHidden, extras = extras, loader = loader
         loadTask = Task { [weak self] in
+            var accumulated: [FileItem] = []
+            var accumulatedSort: FileSortDescriptor?
+            defer { releaseInBackground(accumulated) }
             do {
                 for try await batch in loader.search(
                     query, in: root, includeHidden: includeHidden, extras: extras, limit: Self.searchResultLimit
                 ) {
-                    guard let self, !Task.isCancelled else { return }
-                    items = (items + batch).sorted(by: sort)
+                    guard !Task.isCancelled, var targetSort = self?.sort else { return }
+                    var merged = await Self.combineSearchBatch(
+                        batch, with: accumulated, existingSortedBy: accumulatedSort, sort: targetSort
+                    )
+                    while !Task.isCancelled, let currentSort = self?.sort, currentSort != targetSort {
+                        targetSort = currentSort
+                        merged = await targetSort.sortedInBackground(merged)
+                    }
+                    guard let self, !Task.isCancelled else {
+                        releaseInBackground(merged)
+                        return
+                    }
+                    // `merged` includes all batches so far in `self.sort`'s order, superseding any sort-change task.
+                    sortTask?.cancel()
+                    sortTask = nil
+                    let previousAccumulated = accumulated
+                    let previousItems = items
+                    accumulated = merged
+                    accumulatedSort = targetSort
+                    itemsVersion &+= 1
+                    items = merged
+                    releaseInBackground((previousAccumulated, previousItems))
                 }
             } catch let error as DirectoryLoadError {
                 if !Task.isCancelled { self?.loadError = error }
@@ -437,32 +565,45 @@ final class PaneState {
         loadTask?.cancel()
         isListingFolder = true
         pendingLiveReloads.remove(nil)
-        let includeHidden = showHidden, extras = extras, loader = loader, sort = sort
+        let includeHidden = showHidden, extras = extras, loader = loader, initialSort = sort
         // Re-listing the shown folder (not navigating to it): compared off the main actor with what it replaces.
         let base = selectsCollapsedAncestors ? nil : items
         loadTask = Task { [weak self] in
+            defer { releaseInBackground(base) }
             let result: Result<Listing, DirectoryLoadError>
+            var usedSort = initialSort
             do {
                 let loaded = try await loader.load(url, includeHidden: includeHidden, extras: extras)
-                result = .success(await Listing.make(loaded, sortedBy: sort, comparedWith: base))
+                var listing = await Listing.make(loaded, sortedBy: usedSort, comparedWith: base)
+                while !Task.isCancelled, let currentSort = self?.sort, currentSort != usedSort {
+                    usedSort = currentSort
+                    listing = await Listing.make(listing.items, sortedBy: usedSort, comparedWith: nil)
+                }
+                result = .success(listing)
             } catch let error as DirectoryLoadError {
                 result = .failure(error)
             } catch {
                 return // cancelled: a newer load owns the pane
             }
-            guard !Task.isCancelled, let self else { return }
+            guard !Task.isCancelled, let self else {
+                if case .success(let listing) = result { releaseInBackground(listing) }
+                return
+            }
             isListingFolder = false
             defer { if pendingLiveReloads.contains(nil) { load(url, walkUpIfMissing: true) } }
             switch result {
             case .success(let listing):
-                apply(listing.items, sortedBy: sort, comparedWith: listing.base, rows: listing.rows)
+                apply(listing.items, comparedWith: listing.base, rows: listing.rows)
             case .failure(let error) where walkUpIfMissing && (error == .notFound || error == .notADirectory):
                 show(.folder(Self.nearestExistingFolder(to: url) { path in
                     var isDirectory: ObjCBool = false
                     return FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory) && isDirectory.boolValue
                 }))
             case .failure(let error):
+                let old = items
+                itemsVersion &+= 1
                 items = []
+                releaseInBackground(old)
                 loadError = error
                 collapseAll()
                 trimSelection()
@@ -474,12 +615,20 @@ final class PaneState {
     private func showResults(_ urls: [URL]) {
         guard isBrowsing else { return }
         loadTask?.cancel()
-        let extras = extras, loader = loader, sort = sort
+        let extras = extras, loader = loader, initialSort = sort
         loadTask = Task { [weak self] in
             guard let loaded = try? await loader.items(at: urls, extras: extras) else { return } // cancelled
-            let sorted = await sort.sortedInBackground(loaded)
-            guard !Task.isCancelled else { return }
-            self?.apply(sorted, sortedBy: sort)
+            var usedSort = initialSort
+            var sorted = await usedSort.sortedInBackground(loaded)
+            while !Task.isCancelled, let currentSort = self?.sort, currentSort != usedSort {
+                usedSort = currentSort
+                sorted = await usedSort.sortedInBackground(sorted)
+            }
+            guard !Task.isCancelled, let self else {
+                releaseInBackground(sorted)
+                return
+            }
+            apply(sorted)
         }
     }
 
@@ -497,13 +646,17 @@ final class PaneState {
         }
     }
 
-    /// `loaded`: sorted by `used`, the pane's sort when the load started (re-sorted if it changed since).
+    /// Installs `sorted` (already sorted by the current `sort`).
     /// `rows`: how it differs from `base` (see `Listing`), used while `items` is still `base`.
-    private func apply(_ loaded: [FileItem], sortedBy used: FileSortDescriptor, comparedWith base: [FileItem]? = nil, rows: ListUpdate? = nil) {
-        let sorted = used == sort ? loaded : loaded.sorted(by: sort)
+    private func apply(_ sorted: [FileItem], comparedWith base: [FileItem]? = nil, rows: ListUpdate? = nil) {
         let old = items
+        itemsVersion &+= 1
+        if expanded.isEmpty {
+            sortTask?.cancel()
+            sortTask = nil
+        }
         // Skip unchanged listings so live updates don't trigger needless table reloads.
-        let isCompared = used == sort && base.map { $0 == old } == true
+        let isCompared = base.map { $0 == old } == true
         if isCompared ? rows?.isEmpty != true : sorted != old {
             releaseInBackground(lastUpdate)
             lastUpdate = isCompared ? rows.map { (old, sorted, $0) } : nil
@@ -542,6 +695,8 @@ final class PaneState {
         guard currentURL != nil else { return }
         let isNew = expanded[folder] == nil
         if isNew {
+            nextExpandedVersion &+= 1
+            expandedVersions[folder] = nextExpandedVersion
             expanded[folder] = []
             watcher?.watch(folder)
         }
@@ -555,20 +710,25 @@ final class PaneState {
         guard !gone.isEmpty else { return }
         for url in gone {
             childLoads.removeValue(forKey: url)?.cancel()
+            expandedVersions.removeValue(forKey: url)
             watcher?.unwatch(url)
         }
         expanded = expanded.filter { !gone.contains($0.key) }
         trimSelection()
     }
 
-    /// Waits until the listing and every expanded folder's children have landed (recursive expansions included).
+    /// Waits until the listing, any in-flight sort, and every expanded folder's children have landed
+    /// (recursive expansions included).
     func waitForLoads() async {
         var awaitedLoad: Task<Void, Never>?
+        var awaitedSort: Task<Void, Never>?
         repeat {
             awaitedLoad = loadTask
+            awaitedSort = sortTask
             await awaitedLoad?.value
+            await awaitedSort?.value
             while let load = childLoads.values.first { await load.value }
-        } while awaitedLoad != loadTask
+        } while awaitedLoad != loadTask || awaitedSort != sortTask
         guard isBrowsing, let paths = pendingOperationSelection else { return }
         pendingOperationSelection = nil
         selection = Set(allItems.lazy.map(\.url).filter { paths.contains($0.standardizedFileURL.path) })
@@ -580,11 +740,18 @@ final class PaneState {
         guard isBrowsing else { return }
         childLoads[folder]?.cancel()
         pendingLiveReloads.remove(folder)
-        let includeHidden = showHidden, extras = extras, loader = loader, sort = sort
+        let includeHidden = showHidden, extras = extras, loader = loader, initialSort = sort
         childLoads[folder] = Task { [weak self] in
+            var usedSort = initialSort
             let loaded: [FileItem]?
             do {
-                loaded = await sort.sortedInBackground(try await loader.load(folder, includeHidden: includeHidden, extras: extras))
+                let raw = try await loader.load(folder, includeHidden: includeHidden, extras: extras)
+                var sorted = await usedSort.sortedInBackground(raw)
+                while !Task.isCancelled, let currentSort = self?.sort, currentSort != usedSort {
+                    usedSort = currentSort
+                    sorted = await usedSort.sortedInBackground(sorted)
+                }
+                loaded = sorted
             } catch DirectoryLoadError.notFound, DirectoryLoadError.notADirectory {
                 loaded = nil
             } catch is DirectoryLoadError {
@@ -592,16 +759,28 @@ final class PaneState {
             } catch {
                 return // cancelled: collapsed, or a newer load of this folder owns it
             }
-            guard let self, !Task.isCancelled else { return }
+            guard let self, !Task.isCancelled else {
+                releaseInBackground(loaded)
+                return
+            }
             childLoads[folder] = nil
-            guard let loaded, let old = expanded[folder] else { return collapse(folder) }
+            guard let loaded, let old = expanded[folder] else {
+                releaseInBackground(loaded)
+                return collapse(folder)
+            }
             defer { if pendingLiveReloads.contains(folder) { loadChildren(of: folder) } }
-            let sorted = sort == self.sort ? loaded : loaded.sorted(by: self.sort)
-            if sorted != old { expanded[folder] = sorted }
-            collapseRemoved(from: old, keeping: sorted)
+            nextExpandedVersion &+= 1
+            expandedVersions[folder] = nextExpandedVersion
+            if loaded != old {
+                expanded[folder] = loaded
+                releaseInBackground(old)
+            } else {
+                releaseInBackground(loaded)
+            }
+            collapseRemoved(from: old, keeping: loaded)
             trimSelection()
             if expandingAll {
-                for child in sorted where child.isFolder { expand(child.url, recursively: true) }
+                for child in loaded where child.isFolder { expand(child.url, recursively: true) }
             }
         }
     }
@@ -650,6 +829,7 @@ final class PaneState {
     private func collapseAll() {
         for load in childLoads.values { load.cancel() }
         childLoads = [:]
+        expandedVersions.removeAll()
         guard !expanded.isEmpty else { return }
         for folder in expanded.keys { watcher?.unwatch(folder) }
         expanded = [:]
@@ -658,6 +838,9 @@ final class PaneState {
     /// Shows `location` with `selection` pending: it's set now and trimmed to the listing when the load lands.
     private func show(_ location: PaneLocation, selecting selection: Set<URL> = []) {
         self.location = location
+        sortTask?.cancel()
+        sortTask = nil
+        itemsVersion &+= 1
         releaseInBackground(lastUpdate)
         lastUpdate = nil
         isListingFolder = false

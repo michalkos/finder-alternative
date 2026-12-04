@@ -156,6 +156,57 @@ struct PaneStateTests {
         await pane.loadTask?.value
         #expect(pane.items.map(\.name) == ["a", "b", "c"])
         pane.sort.ascending = false
+        await pane.sortTask?.value
+        #expect(pane.items.map(\.name) == ["c", "b", "a"])
+    }
+
+    @Test func rapidSortChangesCancelSupersededTasksAndKeepLatestOrder() async throws {
+        try dir.file("a/two.txt", contents: "longer")
+        let pane = PaneState(url: dir.url)
+        await pane.waitForLoads()
+        let a = try listed("a", in: pane)
+        pane.expand(a)
+        await pane.waitForLoads()
+
+        pane.sort = FileSortDescriptor(key: .name, ascending: false)
+        let first = try #require(pane.sortTask)
+        pane.sort = FileSortDescriptor(key: .size, ascending: true)
+        let second = try #require(pane.sortTask)
+        pane.sort = FileSortDescriptor(key: .name, ascending: false)
+
+        #expect(first.isCancelled)
+        #expect(second.isCancelled)
+        await pane.waitForLoads()
+        #expect(pane.items.map(\.name) == ["c", "b", "a"])
+        #expect(childNames(pane, a) == ["two.txt", "one.txt"])
+    }
+
+    @Test func navigatingCancelsInFlightSort() async throws {
+        try dir.file("b/two.txt")
+        let pane = PaneState(url: dir.url)
+        await pane.waitForLoads()
+
+        pane.sort.ascending = false
+        let inFlightSort = try #require(pane.sortTask)
+        pane.navigate(to: b)
+
+        #expect(inFlightSort.isCancelled)
+        await pane.waitForLoads()
+        #expect(pane.items.map(\.name) == ["two.txt"])
+    }
+
+    @Test func collapsingExpandedFolderMidSortDoesNotReviveIt() async throws {
+        try dir.file("a/two.txt")
+        let pane = PaneState(url: dir.url)
+        await pane.waitForLoads()
+        let a = try listed("a", in: pane)
+        pane.expand(a)
+        await pane.waitForLoads()
+
+        pane.sort.ascending = false
+        pane.collapse(a)
+        await pane.waitForLoads()
+        #expect(pane.expanded.isEmpty)
         #expect(pane.items.map(\.name) == ["c", "b", "a"])
     }
 
@@ -251,6 +302,20 @@ struct PaneStateTests {
 
         pane.search("") // a new location supersedes the search
         #expect(!pane.isSearching)
+    }
+
+    @Test func searchMergesBatchesInCurrentSortAndFollowsSortChanges() async throws {
+        try dir.file("a/one-a.txt", contents: "1")
+        try dir.file("b/deep/one-z.txt", contents: "12345")
+        let pane = PaneState(url: dir.url)
+        pane.sort = FileSortDescriptor(key: .name, ascending: false)
+        pane.search("one")
+        await pane.waitForLoads()
+        #expect(pane.items.map(\.name) == ["one.txt", "one-z.txt", "one-a.txt"])
+
+        pane.sort = FileSortDescriptor(key: .size, ascending: false)
+        await pane.waitForLoads()
+        #expect(pane.items.map(\.name) == ["one-z.txt", "one-a.txt", "one.txt"])
     }
 
     // MARK: Live updates
@@ -358,6 +423,7 @@ struct PaneStateTests {
         await pane.waitForLoads()
         #expect(childNames(pane, a) == ["one.txt", "two.txt"])
         pane.sort = FileSortDescriptor(key: .name, ascending: false)
+        await pane.sortTask?.value
         #expect(childNames(pane, a) == ["two.txt", "one.txt"])
 
         pane.collapse(a)
