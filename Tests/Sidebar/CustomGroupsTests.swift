@@ -125,4 +125,21 @@ struct CustomGroupsTests {
         #expect(missing.isEmpty)
         #expect(Set(SymbolPicker.symbols).count == SymbolPicker.symbols.count)
     }
+
+    @Test func sortingByNameChangesDisplayOrderButKeepsCustomOrder() {
+        var (groups, projects, _) = fixture()
+        groups.pin([folder("/p/Z"), folder("/p/a10"), folder("/p/a9")], in: projects)
+        groups.setAlias("0 first", for: id("c", in: groups))
+        groups.setSortsByName(true, for: projects)
+        #expect(groups.groups[0].displayedEntries.map(\.title) == ["0 first", "a", "a9", "a10", "b", "Z"])
+        groups.setSortsByName(false, for: projects)
+        #expect(groups.groups[0].displayedEntries.map(\.title) == ["a", "b", "0 first", "Z", "a10", "a9"])
+    }
+
+    @Test func groupsSavedBeforeSortingDecodeInCustomOrder() throws {
+        let json = #"{"groups":[{"id":"7C9E6679-7425-40DE-944B-E07FC1F90AE7","name":"Old","entries":[]}]}"#
+        let groups = try JSONDecoder().decode(CustomGroups.self, from: Data(json.utf8))
+        #expect(groups.groups.map(\.name) == ["Old"])
+        #expect(groups.groups[0].sortsByName == false)
+    }
 }

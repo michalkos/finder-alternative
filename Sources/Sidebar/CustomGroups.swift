@@ -18,11 +18,29 @@ struct PinnedFolder: Codable, Hashable, Sendable, Identifiable {
     var title: String { alias ?? url.lastPathComponent }
 }
 
-/// A user-named sidebar section (e.g. "Projects") of pinned folders, in display order.
+/// A user-named sidebar section (e.g. "Projects") of pinned folders. `entries` is the custom
+/// (drag) order, kept even while `sortsByName` shows them A–Z, so switching back restores it.
 struct SidebarGroup: Codable, Hashable, Sendable, Identifiable {
     let id: UUID
     var name: String
     var entries: [PinnedFolder] = []
+    var sortsByName = false
+
+    /// Entries in display order: custom order, or by title (Finder-style) when `sortsByName`.
+    var displayedEntries: [PinnedFolder] {
+        sortsByName ? entries.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending } : entries
+    }
+}
+
+extension SidebarGroup {
+    /// Tolerates snapshots saved before `sortsByName` existed.
+    init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(UUID.self, forKey: .id)
+        name = try container.decode(String.self, forKey: .name)
+        entries = try container.decodeIfPresent([PinnedFolder].self, forKey: .entries) ?? []
+        sortsByName = try container.decodeIfPresent(Bool.self, forKey: .sortsByName) ?? false
+    }
 }
 
 /// The user's custom sidebar groups in display order, with every mutation the sidebar performs.
@@ -56,6 +74,12 @@ struct CustomGroups: Codable, Hashable, Sendable {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty, let index = groups.firstIndex(where: { $0.id == id }) else { return }
         groups[index].name = trimmed
+    }
+
+    /// Switches a group between custom order and A–Z by title.
+    mutating func setSortsByName(_ sortsByName: Bool, for id: UUID) {
+        guard let index = groups.firstIndex(where: { $0.id == id }) else { return }
+        groups[index].sortsByName = sortsByName
     }
 
     mutating func removeGroup(_ id: UUID) {

@@ -322,7 +322,7 @@ final class SidebarStore {
 
     /// The sidebar section showing `group`: alias (or folder name) and symbol (default "folder") per entry.
     nonisolated static func section(for group: SidebarGroup, missing: Set<UUID>) -> SidebarSection {
-        SidebarSection(id: .group(group.id), title: group.name, items: group.entries.map { entry in
+        SidebarSection(id: .group(group.id), title: group.name, items: group.displayedEntries.map { entry in
             SidebarItem(
                 location: .folder(entry.url),
                 title: entry.title,

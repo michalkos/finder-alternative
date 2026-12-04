@@ -185,6 +185,13 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
                 menu.addItem(ActionMenuItem("Rename Group…") { [weak self] in self?.renameGroup(id) })
                 menu.addItem(ActionMenuItem("Delete Group…") { [weak self] in self?.deleteGroup(id) })
                 menu.addItem(.separator())
+                let sortsByName = store.customGroups.groups.first { $0.id == id }?.sortsByName ?? false
+                for (title, byName) in [("Sort by Name", true), ("Custom Order", false)] {
+                    let item = ActionMenuItem(title) { [store] in store.updateGroups { $0.setSortsByName(byName, for: id) } }
+                    item.state = sortsByName == byName ? .on : .off
+                    menu.addItem(item)
+                }
+                menu.addItem(.separator())
             }
             menu.addItem(ActionMenuItem("New Group…") { [weak self] in self?.newGroup() })
         default:
@@ -335,7 +342,8 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     /// Two kinds of file drop, told apart by where they land:
     /// - *onto* a folder row (any section but Tags): transfer the files into it (`FileDrop.transfer`);
     /// - *between* a group's rows or on a group header: pin the dragged folders there.
-    /// Dragging a pinned row reorders it (onto a row = insert above it).
+    /// Dragging a pinned row reorders it (onto a row = insert above it). A group sorted by name has
+    /// no positions: drops highlight the whole group and append, and reordering within it is refused.
     func outlineView(
         _ outlineView: NSOutlineView, validateDrop info: any NSDraggingInfo, proposedItem item: Any?, proposedChildIndex index: Int
     ) -> NSDragOperation {
@@ -347,7 +355,12 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
         springLoader.cancel()
         guard let target = dropTarget(item: item, index: index) else { return [] }
         if !isReorder, target.isOnRow || Self.draggedFolders(info).isEmpty { return [] }
-        outlineView.setDropItem(target.section, dropChildIndex: target.index)
+        if target.sortsByName {
+            if let pin = draggedPin(info), store.customGroups.group(containing: pin)?.id == target.groupID { return [] }
+            outlineView.setDropItem(target.section, dropChildIndex: NSOutlineViewDropOnItemIndex)
+        } else {
+            outlineView.setDropItem(target.section, dropChildIndex: target.index)
+        }
         return isReorder ? .move : .link
     }
 
@@ -372,22 +385,27 @@ final class SidebarViewController: NSViewController, NSOutlineViewDataSource, NS
     private struct DropTarget {
         let section: SectionNode
         let groupID: UUID
-        /// Insertion index among the group's rows.
+        /// Insertion index among the group's rows (the end in a group sorted by name).
         let index: Int
         /// Hovering a pinned row itself; reorders then insert above it.
         let isOnRow: Bool
+        let sortsByName: Bool
     }
 
     /// Pin and reorder drops only land in custom groups: between rows, on a group header (appends), or on a row (reorders).
     private func dropTarget(item: Any?, index: Int) -> DropTarget? {
+        func target(_ section: SectionNode, _ id: UUID, index: Int, isOnRow: Bool) -> DropTarget {
+            let sortsByName = store.customGroups.groups.first { $0.id == id }?.sortsByName ?? false
+            return DropTarget(section: section, groupID: id, index: sortsByName ? .max : index, isOnRow: isOnRow, sortsByName: sortsByName)
+        }
         switch item {
         case let section as SectionNode:
             guard case .group(let id) = section.section.id else { return nil }
-            return DropTarget(section: section, groupID: id, index: index >= 0 ? index : section.children.count, isOnRow: false)
+            return target(section, id, index: index >= 0 ? index : section.children.count, isOnRow: false)
         case let node as ItemNode:
             guard let section = outlineView.parent(forItem: node) as? SectionNode, case .group(let id) = section.section.id,
                   let row = section.children.firstIndex(of: node) else { return nil }
-            return DropTarget(section: section, groupID: id, index: row, isOnRow: true)
+            return target(section, id, index: row, isOnRow: true)
         default:
             return nil
         }

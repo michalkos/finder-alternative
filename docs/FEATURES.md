@@ -74,7 +74,7 @@ What the app can do today, grouped by area. User-facing: what you can do and how
 - Recent Folders: the last 15 folders shown in either pane, except the Trash (collapsed by default).
 - Tags: Finder color tags plus custom tags in use; clicking one shows all tagged files as a live, read-only virtual folder.
 - Favorites: Home, Desktop, Documents, Developer, Downloads, Applications, iCloud Drive (when present), and Trash when turned on in Settings ▸ Sidebar.
-- Custom groups: create/rename/delete groups; pin folders by dragging them between a group's rows or onto its header; reorder by drag, also across groups. Per-pin: Open in Opposite Pane, Open in New Tab, Reveal Parent Folder, Change Icon… (SF Symbol picker), Rename Alias…, Move to Group ▸, Remove from Sidebar. Missing folders are dimmed, never removed.
+- Custom groups: create/rename/delete groups; pin folders by dragging them between a group's rows or onto its header; reorder by drag, also across groups. Per group (header context menu): Sort by Name (A–Z by displayed title; drops just add to the group) or Custom Order (drag order, kept while sorted by name). Per-pin: Open in Opposite Pane, Open in New Tab, Reveal Parent Folder, Change Icon… (SF Symbol picker), Rename Alias…, Move to Group ▸, Remove from Sidebar. Missing folders are dimmed, never removed.
 
 ## Session memory
 - Restored on relaunch: tab order and the selected tab. Each tab restores its layout, split ratio, active pane, and both panes' location (including tag/search views), history, sort, hidden-files setting, view (list or icons), and selection. Window geometry, sidebar visibility and width, custom groups, collapsed sections, recent folders and Connect to Server's recent servers are shared by all tabs.
